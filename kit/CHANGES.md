@@ -2622,18 +2622,17 @@ paths that name it change. The driver's own versions of the tools arrive from pu
 Pull request 3 of item 142's order. The tools arrive at the driver's content at `dashboard-v3`;
 the rules that name them are edited by hand.
 
-- **Copied as they are, 29 files,** each equal to the driver's by sha256 with line endings
-  normalised: 13 new, 15 in place of the kit's, and `test_track_red.py`, which was equal already.
+- **Copied as they are, 28 files,** each equal to the driver's by sha256 with line endings
+  normalised: 12 new, 15 in place of the kit's, and `test_track_red.py`, which was equal already.
   New: `break-lines.py`, `track-breaks.py`, `lost-asserts.py`, `session-size.py`, `path_map.py`,
-  their five tests, `test_auditor_clone.py`, `test_guards_root.py` and
-  `.github/workflows/track-breaks.yml`. Grown: `break.py`, `close-evidence.py`, `evidence.py`,
+  their five tests, `test_auditor_clone.py` and `test_guards_root.py`. Grown: `break.py`, `close-evidence.py`, `evidence.py`,
   `invariants.py`, `auditor-guard.py`, `step-guard.py`, `refusal_log.py`, their seven tests and
   `test_seen_red.py`.
-- **Copied with changes, 4 files.** `seen-red.py`: `driver/tests` out of `TESTS` and the
+- **Copied with changes, 5 files.** `seen-red.py`: `driver/tests` out of `TESTS` and the
   docstring. `track-red.py`: `driver/tests` out of the listing; that it no longer fails where
   there is no `tests/` stays. `tooling/guards/README.md`: the move was the kit's #116, and the
   `file-size.py` row waits for its script in pull request 7. `tooling/path-map.json`:
-  `{"moves": [], "splits": []}`.
+  `{"moves": [], "splits": []}`. `.github/workflows/track-breaks.yml`: one step installs numpy.
 - **In steps, 3 files.** `.claude/settings.json` gains the driver's hook line for
   `session-size.py`, after every tool call. `pr-checks.yml` gains the lost-asserts step, Python
   with numpy in "Frozen files stay unedited" (the holds are read with the dashboard's parser),
@@ -2666,8 +2665,14 @@ the rules that name them are edited by hand.
 - `broken: the session-size hook names a folder the guard is not in → AssertionError: 2 != 0 : can't open file`
 - `broken: seen-red no longer takes a test beside its script under tooling/ → AssertionError: 2 != 0 : seen-red.py: no test file differs from main (under a tests/ folder, a tests.py at the root, or a test_*.py under tooling/): there is no new test to see red`
 - `broken: track-red lists no test of a root tests.py → AssertionError: 1 != 0 : FAIL: C1.1: `T.test_double_a_string` matches 0 tests on the head, not one`
-- **Manifest rows corrected,** five: `test_track_red.py` came in pull request 2; `seen-red.py`,
-  `track-red.py`, the guards' README and `pr-checks.yml` say what this pull request found.
+- **A mistake of mine, caught by CI.** The manifest gave `track-breaks.yml` as "as is", and I
+  copied it so. Its first run failed: `ModuleNotFoundError: No module named 'numpy'`.
+  `track-breaks.py` reads the criteria in force with the dashboard's parser, the driver's root
+  `requirements.txt` names numpy, and the kit has no such file. Here numpy was installed, so no
+  local run showed it. The workflow now installs numpy itself; 178 as is and 79 with changes.
+- **Manifest rows corrected,** six: `track-breaks.yml` is "with changes"; `test_track_red.py`
+  came in pull request 2; `seen-red.py`, `track-red.py`, the guards' README and `pr-checks.yml`
+  say what this pull request found.
 - **Open.** A project copied before the layout move whose closed Days name `scripts/` paths
   needs those moves in its own `tooling/path-map.json`: the kit's map is empty because the kit
   has no Day. Nothing here writes them.

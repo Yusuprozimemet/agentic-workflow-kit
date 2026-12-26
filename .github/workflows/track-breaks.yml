@@ -26,6 +26,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The criteria in force are read with spec-drift.py's parser (behaviour-index.py), which needs
+      # numpy; the kit has no requirements.txt of its own to name it.
+      - run: pip install numpy
       # PROJECT: install what the replayed checks need, as evidence.yml does.
       - name: Install what the replayed checks need
         run: if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi

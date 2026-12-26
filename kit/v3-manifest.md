@@ -22,11 +22,11 @@ what its tests need to pass and gets the rest of its edits in 5.
 
 | Part | Files | As is | With changes | Stays |
 |---|---|---|---|---|
-| agents, CI, docs, spec rules | 57 | 9 | 18 | 30 |
+| agents, CI, docs, spec rules | 57 | 8 | 19 | 30 |
 | dashboard/ build, tests, top level | 93 | 66 | 27 | 0 |
 | dashboard/page/ | 50 | 37 | 10 | 3 |
 | tooling/ | 95 | 67 | 23 | 5 |
-| all | 295 | 179 | 78 | 38 |
+| all | 295 | 178 | 79 | 38 |
 
 How it was made, and what it rests on:
 
@@ -75,7 +75,7 @@ Not in the table:
 | `.github/workflows/setup-check.yml` | none | with changes | 7 | new; weekly; :4 points at `docs/kit.md`; needs the secret `SETUP_CHECK_TOKEN` |
 | `.github/workflows/spec-drift-tests.yml` | `.github/workflows/spec-drift-tests.yml` | with changes | 2, 4 | the kit's `starter` job, which the driver removed, stays and is reworked for the new page |
 | `.github/workflows/tests.yml` | none | with changes | 4 | new; the project's own CI: the driver's job (:20-40) becomes a skeleton, the dashboard's job and the gate stay |
-| `.github/workflows/track-breaks.yml` | none | as is | 3 | new; runs `track-breaks.py` on every pull request |
+| `.github/workflows/track-breaks.yml` | none | with changes | 3 | new; runs `track-breaks.py` on every pull request; the kit installs numpy itself, which the driver's root `requirements.txt` names and the kit has no such file for |
 | `dashboard/README.md` | none | as is | 4 | new; the index of the build's modules |
 | `dashboard/__init__.py` | none | as is | 4 | new; empty |
 | `dashboard/build/dashboard-reconcile.py` | none | as is | 4 | new; recounts the page's figures from spec-drift.json; needs node |
