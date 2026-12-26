@@ -1,6 +1,6 @@
 ---
 name: defect-rater
-description: Labels a day's Defect entries from their text alone, blind to the tags the day gave them, for the closing PR to compare. Use at the close of every day, on the blind file scripts/relabel.py writes. Reads one file; returns JSON; never edits.
+description: Labels a day's Defect entries from their text alone, blind to the tags the day gave them, for the closing PR to compare. Use at the close of every day, on the blind file tooling/close/relabel.py writes. Reads one file; returns JSON; never edits.
 tools: Read
 model: claude-opus-5-5
 ---

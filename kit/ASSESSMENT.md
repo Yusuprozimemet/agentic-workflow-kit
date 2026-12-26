@@ -45,10 +45,10 @@ on old code and `hold` behavior failing under a deliberate break addresses this 
 The rules also recognize subtler traps: setup errors are not assertion failures, moving `main`
 is a bad reference for a historical comparison, stale reports are misleading, and a longer
 timeout can change an API contract. These are operational lessons from actual failures.
-See [spec rules](../specs/README.md), [break runner](../scripts/break.py) and
-[track verification](../scripts/track-red.py).
+See [spec rules](../specs/README.md), [break runner](../tooling/breaks/break.py) and
+[track verification](../tooling/breaks/track-red.py).
 
-The kit goes beyond recording claims. [Evidence replay](../scripts/evidence.py) can check
+The kit goes beyond recording claims. [Evidence replay](../tooling/close/evidence.py) can check
 named-test existence, execute Verify commands and rerun recorded mutations in scratch
 worktrees at historical commits. Its report distinguishes failures, execution errors and
 inapplicable checks. The dashboard detects changed spec/break inputs and mismatched closing
@@ -62,7 +62,7 @@ goal; the spec auditor asks whether the day's premises and checks hold. That is 
 relevant to knowledge work: an agent can execute a mistaken instruction perfectly. The
 maintainer's decisions and preserved contract tests provide additional checks outside the
 implementer's immediate reasoning. The [auditor brief](../.claude/agents/spec-auditor.md) and
-[invariant checker](../scripts/invariants.py) make this division explicit.
+[invariant checker](../tooling/gates/invariants.py) make this division explicit.
 
 The record includes evidence against the project's own hypotheses. The source retrospective admits
 that specs were agent-written, that the cause-labeling choices could reverse a hypothesis,
@@ -74,11 +74,11 @@ See the [source retrospective](jobmatch/lab-notebook.md#retrospective).
 Blind relabeling is another good choice. A second reader sees defect descriptions without
 their original tags, and disagreements require a recorded decision. The historical record
 reports disagreements on 11 of 82 causes and 16 stages. These counts remain in the opening
-docstring of [relabel.py](../scripts/relabel.py#L8) and in the
+docstring of [relabel.py](../tooling/close/relabel.py#L8) and in the
 [spec rules](../specs/README.md#L117). That is evidence that measurement
 needed correction, rather than a reason to hide disagreement. Its limitation is that the
 second reader still receives the first writer's description: omitted defects and misleading
-descriptions remain outside this check. See [relabeling](../scripts/relabel.py) and the
+descriptions remain outside this check. See [relabeling](../tooling/close/relabel.py) and the
 [rater brief](../.claude/agents/defect-rater.md).
 
 Reuse has also been tested. The Wordtally pilot exercised five days, reordered work,

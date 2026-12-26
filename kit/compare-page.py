@@ -3,7 +3,7 @@
 kit/page/jobmatch-data.json is the data jobmatch's published page embeds, the value of its
 `window.SPEC_DRIFT = ...;` line byte for byte, fetched once from
 https://yusuprozimemet.github.io/jobmatch-microservices/ on 2026-10-28. kit/page/jobmatch-boxes.sha256
-is what docs/dashboard/dashboard.js drew from it then: the error that stopped the page and what
+is what dashboard/page/dashboard.js drew from it then: the error that stopped the page and what
 went to console.error, then the sha256 of each box's HTML, SVG included, as `<sha256>  <box>`, one
 box a line. (A box name beside its hash, `"token-bars": "<hash>"`, reads to a secret scanner as a
 token given a value.)
@@ -38,7 +38,7 @@ LATER = dict(project="jobmatch-microservices",
 
 
 def draw_js():
-    spec = importlib.util.spec_from_file_location("test_spec_drift", os.path.join(ROOT, "scripts", "test_spec_drift.py"))
+    spec = importlib.util.spec_from_file_location("test_spec_drift", os.path.join(ROOT, "dashboard", "tests", "test_spec_drift.py"))
     tsd = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tsd)
     return tsd.DRAW
@@ -49,7 +49,7 @@ def drawn():
     with open(DATA, encoding="utf-8") as f:
         data = json.load(f)
     data["meta"].update(LATER)
-    out = json.loads(subprocess.run(["node", "-e", draw_js(), os.path.join(ROOT, "docs", "dashboard", "dashboard.js")],
+    out = json.loads(subprocess.run(["node", "-e", draw_js(), os.path.join(ROOT, "dashboard", "page", "dashboard.js")],
                                     input=json.dumps(data), capture_output=True, encoding="utf-8", check=True).stdout)
     boxes = {k: hashlib.sha256(v.encode("utf-8")).hexdigest() for k, v in sorted(out["panels"].items())}
     return dict(error=out["error"], logged=out["logged"], boxes=boxes)

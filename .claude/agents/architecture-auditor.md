@@ -34,8 +34,8 @@ auditors run beside you. Do not read their reports: your findings must be your o
   e.g. jobmatch's: the Day 1–4 contract tests (`services/identity-service/src/test/.../contract/`),
   identity's `RestClientRuleTest`, the per-module database roles and schemas, the gateway's
   routes, the bus and its message contracts, the Terraform modules -->.
-- The measurements: `scripts/spec-drift.py` (gap, name coverage, Jaccard, criteria states) and its
-  tests, `scripts/token-usage.py`, the dashboard, the lab notebook's measurement table.
+- The measurements: `dashboard/build/spec-drift.py` (gap, name coverage, Jaccard, criteria states) and its
+  tests, `tooling/token-usage.py`, the dashboard, the lab notebook's measurement table.
 - The record: spec Notes, `git log`, PRs (`gh pr list --state merged --limit 400`).
 
 ## Audit focus

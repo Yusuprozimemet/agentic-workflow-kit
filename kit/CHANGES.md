@@ -2565,3 +2565,54 @@ found and decided.
   `tooling/close/relabel.py` and its test, were "with changes" only for `driver reviewer`, which
   decision 2 keeps: 179 and 78. The four readers' own totals did not add up either; the counts
   here are from their per-file lines, which the manifest's generator counted again.
+
+### 143. The layout move: `scripts/` to `tooling/<group>/`, the page and its build to `dashboard/`
+
+Pull request 2 of item 142's order. Every file keeps the kit's content; only where it is and the
+paths that name it change. The driver's own versions of the tools arrive from pull request 3 on.
+
+- **Moved, 52 files.** The 47 files of `scripts/` go to the places the manifest gives them:
+  `tooling/breaks/`, `close/`, `counts/`, `gates/`, `guards/`, `start/`, their tests to
+  `tooling/tests/<group>/`, and as in the driver `token-usage.py` with its test stays at
+  `tooling/`, `test_setup_check.py` beside `setup-check.py`. `spec-drift.py` and `demo-data.py`
+  go to `dashboard/build/`, their tests to `dashboard/tests/`, `docs/dashboard/` to
+  `dashboard/page/`, and `spec-drift.config.json` to `dashboard/config.json`.
+- **Equal to the driver's at `dashboard-v3`, 21 files,** by sha256 with line endings normalised:
+  the 19 scripts and tests the manifest marks "as is, PR 2", `.claude/agents/plan-auditor.md` and
+  `.github/workflows/evidence.yml`, which brings one change that is not a path: the replay job
+  stops after 30 minutes. The seven hook commands in `.claude/settings.json` equal the driver's.
+- **References.** The rules and what a tool reads name the new paths: `CLAUDE.md`, `README.md`,
+  `AGENTS.md`, `specs/README.md`, `docs/`, the agent briefs, the four workflows, the PR template,
+  `.gitignore`, the first column of `kit/SOURCE.md`, `kit/starter-check.py` and
+  `kit/compare-page.py`. `spec-drift-tests.yml` runs every test under `tooling/` and
+  `dashboard/tests/`. `.flake8` leaves out `scripts,tooling,dashboard`: `dashboard/` because the
+  build and its tests were under `scripts/` before, `scripts` because `test_lint_config.py`, the
+  driver's, asserts it.
+- **Left as written:** the records under `kit/` (`CHANGES.md`, the manifests, `jobmatch/`,
+  `examples/`, `lessons/`, `comparison/`, the six-kits pages, `ASSESSMENT.md`) name the paths of
+  their day. Six links in `ASSESSMENT.md` pointed into `scripts/`; their targets follow the files.
+- **The dashboard reads history, so its path rules know both layouts.** `work_kind`,
+  `NOT_WRITTEN`, `NOT_CODE_DIRS` and two `git` excludes in `spec-drift.py` sort each merge's files
+  by path. They keep `scripts/` and `docs/dashboard/` for the merges before the move and gain
+  `tooling/` and `dashboard/` for those after it. The table test has rows for both.
+- **Three boxes of the saved page comparison changed,** `evidence-checks`, `gate-report` and
+  `token-hooks`: each draws a "run `python scripts/...`" line on jobmatch's data, which now names
+  the new path. `kit/page/jobmatch-boxes.sha256` is rewritten with `--write`, three lines.
+- **Checked.** The 25 test files ran 547 tests on `main` and run 547 at their new paths.
+  `spec-drift.py --out` from the old place and from the new gave the same data on this
+  repository's history, the time of the run and `script_edited` apart. `check-links.py` on every
+  Markdown file names the same four placeholder lines as on `main`; `setup-check.py --kit` prints
+  the same 11 `ok` and 2 `FAIL`.
+- **Seen failing.** At the new paths, before the hand edits, 5 of the 25 test files failed: each
+  looked beside itself for a file that is now a folder or two away (`track-red.py`, `evidence.py`,
+  `token-usage.py`, `spec-drift.py`), and 12 tests of `test_spec_drift.py` wrote a scratch
+  `dashboard/config.json` into a folder with no `dashboard/`.
+- **Mistakes of mine, caught before the commit.** The first rewrite replaced every old path by
+  its new one, which was wrong in three kinds of place: the history rules above (the old path was
+  the point); a scratch file's name, which became a path; and the "Source path" column of
+  `kit/SOURCE.md`, which is jobmatch's path, restored from `main`.
+- **A session's hooks name the old paths until it ends.** Claude Code reads the hooks at a
+  session's start. A session open when `scripts/` leaves its checkout runs
+  `python scripts/read-guard.py`, which exits 2 for a missing file, and every Bash, Read and Edit
+  is refused. This pull request was made in a scratch worktree for that reason. After the merge:
+  pull in a terminal, then start a new session. `CLAUDE.md` has the pitfall.

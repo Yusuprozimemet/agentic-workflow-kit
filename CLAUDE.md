@@ -14,8 +14,8 @@ the others: correct them, never the other way round.
 ## Starting
 
 A person or an agent new to this repository: read `plan.md`, then run
-`python scripts/behaviour-index.py` to see what the system does now, then `specs/README.md`; run
-`python scripts/spec-drift.py --out spec-drift.json` (it needs `numpy` and the `gh` CLI; or open
+`python tooling/start/behaviour-index.py` to see what the system does now, then `specs/README.md`; run
+`python dashboard/build/spec-drift.py --out spec-drift.json` (it needs `numpy` and the `gh` CLI; or open
 the dashboard) for the current day and next step; then ask for it, for example "start Day 12". Nothing merges without the
 maintainer, and nothing starts after a phase ends until they say so.
 
@@ -37,19 +37,19 @@ that qualifies (area branch, short spec, day spec) and say which in the PR.
    Track 0 holds the tests that must pass before and after the change, and lands first.
 3. **A closing PR:** `day-NN/close-the-day`. Tick each criterion with its evidence (test or
    command, and the PR it landed in), add Notes to the spec, and update the Day entry and measurement
-   table in [`docs/lab-notebook.md`](docs/lab-notebook.md) (the README keeps only its Findings). Run `python scripts/token-usage.py` and commit the refreshed
-   `docs/dashboard/token-usage.json`, `docs/dashboard/refusals.json` and `docs/dashboard/gates.json`
+   table in [`docs/lab-notebook.md`](docs/lab-notebook.md) (the README keeps only its Findings). Run `python tooling/token-usage.py` and commit the refreshed
+   `dashboard/page/token-usage.json`, `dashboard/page/refusals.json` and `dashboard/page/gates.json`
    (each gate's runs and cost, beside what its `found:` lines caught): CI cannot read the
    transcripts or the guards' refusal log they count. Then relabel the
-   day's defects blind: `python scripts/relabel.py blind specs/day-NN-*.md --out <dir>`, give
+   day's defects blind: `python tooling/close/relabel.py blind specs/day-NN-*.md --out <dir>`, give
    `<dir>/blind.md` to the **defect-rater** agent, save its JSON as `<dir>/labels.json`, run
-   `python scripts/relabel.py compare <dir>`, and put its lines in the PR with a decision on each
+   `python tooling/close/relabel.py compare <dir>`, and put its lines in the PR with a decision on each
    disagreement: the tag kept, and why, or changed in the Notes. Commit the break manifest
    `specs/breaks/day-NN.json` with the actual mutation arguments, the `manifest:` lines the
    track PRs recorded (format and example in
    [`specs/README.md`](specs/README.md#evidence-at-the-close)). After this closing PR merges,
    on fresh `main`, run
-   `python scripts/evidence.py specs/day-NN-slug.md --ref main --json evidence.json` and retain
+   `python tooling/close/evidence.py specs/day-NN-slug.md --ref main --json evidence.json` and retain
    the report for local runs. CI replays automatically after the merge; check its run in step 5.
    Replay finds a **merged closing commit**; squash-merged closing PRs count too. Keep **missing** evidence/report, **stale**
    inputs or closing commit, and **failed** replay checks separate; resolve each before
@@ -64,12 +64,12 @@ that qualifies (area branch, short spec, day spec) and say which in the PR.
    on the closing PR, before the merge, and that one can be required ("Breaks on purpose", below).
    **After every "merged", refresh the dashboard before the next step:** the merge rebuilds the
    [public one](<!-- PROJECT: GitHub Pages URL -->) by itself (`.github/workflows/dashboard.yml`). On fresh
-   `main`, run `python scripts/spec-drift.py` and report the next step it prints. The page on
+   `main`, run `python dashboard/build/spec-drift.py` and report the next step it prints. The page on
    GitHub Pages is the only dashboard; nothing else is republished.
    **Then stop.** Tell the maintainer to start a new session (or `/compact`) for the next step,
    with a one-line prompt for it, and do nothing more in this one. This holds after every
    "merged": a day's PR, a `tooling/` or other area branch, a spec-change PR, and a close whose
-   next step is step 6. A hook enforces it (`scripts/step-guard.py`): after a short "merged" it
+   next step is step 6. A hook enforces it (`tooling/guards/step-guard.py`): after a short "merged" it
    refuses subagents, edits inside the repository, branches, commits, pushes and PRs until a new
    session, `/clear` or `/compact`. In bearing, the rule alone was read past twice in a row
    (bearing D01.23, D01.24).
@@ -86,11 +86,11 @@ the PR.
 Every reply re-reads the whole conversation, and that re-reading is most of what the project
 costs: in jobmatch-microservices, up to Day 17, 61% of the main sessions' context tokens were
 read after a session had passed 300k, and 29% over the whole project
-(`python scripts/token-usage.py --compare --repo <its path> --split 2026-09-28`). So a step starts in a fresh
+(`python tooling/token-usage.py --compare --repo <its path> --split 2026-09-28`). So a step starts in a fresh
 session: after reporting the next step in step 5, suggest the maintainer start a new session for
-it (or `/compact` if they keep this one), and stop: `scripts/step-guard.py` refuses new work
+it (or `/compact` if they keep this one), and stop: `tooling/guards/step-guard.py` refuses new work
 until they do. Nothing is lost: the spec, `spec-drift.json`, this file
-and memory carry what the next step needs. `python scripts/token-usage.py --simulate` prints what
+and memory carry what the next step needs. `python tooling/token-usage.py --simulate` prints what
 a fresh session past 100k, 200k or 300k, or each tool result capped at 2k or 5k tokens, would have
 saved on this machine's transcripts.
 
@@ -129,7 +129,7 @@ The three end-of-phase auditors run once, on Opus, on fresh `main` after the clo
 the others' reports: their disagreement is part of the result.
 
 "Read-only" is enforced as far as a hook can: `.claude/settings.json` runs
-`scripts/auditor-guard.py` on every Bash command and every subagent's stop. For the five
+`tooling/guards/auditor-guard.py` on every Bash command and every subagent's stop. For the five
 auditors with Bash it blocks a git command that changes a repository and a `gh` command that is
 not a read, and at the auditor's stop it compares HEAD, the refs, the stash and `git status` with
 what they were and sends the auditor back once if they changed; the main session and other agents
@@ -153,7 +153,7 @@ implementer never commits or pushes.
 
 A brief that carries the spec's exact expected outputs lets the implementer finish in one pass.
 Every track PR shows its new tests failing first (`specs/README.md`). When the tests live under
-`tests/`, `python scripts/seen-red.py -- <the test command>` runs the branch's `tests/` on
+`tests/`, `python tooling/breaks/seen-red.py -- <the test command>` runs the branch's `tests/` on
 `main`'s code in a scratch worktree and prints the `seen red: ... → <what it reported>` line for
 the PR; exit 1 means they pass there. Otherwise, without a Track 0 or an extra commit, stash the
 code change (`git stash push -- <the code's directory>`), run the new tests on `main`'s code,
@@ -176,7 +176,7 @@ every check CI runs that the local build does not -->
 - A test that passes before and after a change proves nothing until it has been seen to fail.
   Break the code on purpose, run it, record what it reported, revert. The break never merges.
   Record it in one line, `broken: <what> → <what it reported>` (`specs/README.md`): the
-  dashboard reads no other wording. `scripts/break.py` does one break this way and prints the
+  dashboard reads no other wording. `tooling/breaks/break.py` does one break this way and prints the
   line: one exact replacement, the file's bytes put back, the command run without a shell, a build
   only with `clean`. Hand-run breaks have half-applied, skipped the compile, never started the
   build, and lost unstaged work. Above the `broken:` line it prints `manifest: {...}`, the
@@ -206,12 +206,12 @@ every check CI runs that the local build does not -->
 
 <!-- PROJECT: where the data lives: migrations (where, applied as whom), database roles
 and who creates them, the setup scripts -->
-- **Measurement:** `python scripts/spec-drift.py --out spec-drift.json` rebuilds the project
-  dashboard's data from git and GitHub; `--build` writes the page (`docs/dashboard/`) with it, and until the first day spec exists it shows example data under a banner; `--out` never does.
+- **Measurement:** `python dashboard/build/spec-drift.py --out spec-drift.json` rebuilds the project
+  dashboard's data from git and GitHub; `--build` writes the page (`dashboard/page/`) with it, and until the first day spec exists it shows example data under a banner; `--out` never does.
   Every merge to `main` republishes it to [GitHub Pages](<!-- PROJECT: GitHub Pages URL -->).
-- **Whole-file Reads:** a PreToolUse hook (`scripts/read-guard.py`) refuses a Read with no `offset`, `limit` or `pages` of a file over 8,000 bytes, and names its size and line count. Find the part with `grep -n` and read that range; to read all of it on purpose, give the `limit` it names. Edit works after a ranged Read. Images, PDFs and notebooks pass.
-- **Refusals:** step-guard, read-guard and auditor-guard each append every refusal to `.claude/state/refusals.jsonl` (gitignored; `scripts/refusal_log.py`). `token-usage.py` counts it into `docs/dashboard/refusals.json`, shown in the dashboard's "Hooks at work" table. Many of one kind mean a rule is read past or in the way: say so in the day's Notes.
-- **Long Bash output:** a PostToolUse hook (`scripts/cap-output.py`) cuts stdout over 8,000 characters to its head and tail; the full output is in `.claude/tool-output/` (gitignored). Claude Code merges stderr into stdout, so a failing command's error comes back at the end of stdout with stderr `''`: it is cut, and the tail (last 3,000 characters) keeps it; the stderr guard only catches a separate stderr. An interrupted command is left whole, as is output of 30,000 characters or more, which Claude Code saves itself.
+- **Whole-file Reads:** a PreToolUse hook (`tooling/guards/read-guard.py`) refuses a Read with no `offset`, `limit` or `pages` of a file over 8,000 bytes, and names its size and line count. Find the part with `grep -n` and read that range; to read all of it on purpose, give the `limit` it names. Edit works after a ranged Read. Images, PDFs and notebooks pass.
+- **Refusals:** step-guard, read-guard and auditor-guard each append every refusal to `.claude/state/refusals.jsonl` (gitignored; `tooling/guards/refusal_log.py`). `token-usage.py` counts it into `dashboard/page/refusals.json`, shown in the dashboard's "Hooks at work" table. Many of one kind mean a rule is read past or in the way: say so in the day's Notes.
+- **Long Bash output:** a PostToolUse hook (`tooling/guards/cap-output.py`) cuts stdout over 8,000 characters to its head and tail; the full output is in `.claude/tool-output/` (gitignored). Claude Code merges stderr into stdout, so a failing command's error comes back at the end of stdout with stderr `''`: it is cut, and the tail (last 3,000 characters) keeps it; the stderr guard only catches a separate stderr. An interrupted command is left whole, as is output of 30,000 characters or more, which Claude Code saves itself.
 
 ## Pitfalls this repository has already hit
 
@@ -220,6 +220,11 @@ and who creates them, the setup scripts -->
   session (a scratch virtualenv in the kit's workflow comparison). Leave a scratch directory in
   the session's scratchpad, remove it with `python -c "import shutil; shutil.rmtree('<dir>')"`,
   or let the build's `clean` delete old reports.
+- A session reads its hooks once, at its start. Move or rename a hook's script in the checkout the
+  session runs in and `python <the old path>` exits 2 for the missing file: every Bash, Read and
+  Edit is refused until a new session. Move guards in a scratch worktree (`git worktree add`), and
+  after the merge pull in a terminal before starting the next session (kit v3's layout move, CHANGES
+  item 143).
 
 What a session learns goes here, not into the next session's prompt: every session reads this
 file. <!-- PROJECT: each pitfall this project has hit, one bullet each: what happened and
@@ -245,7 +250,7 @@ Breaks on purpose:
 
 - Name the exact test, and check that the run failed: an error in the setup proves nothing.
   Clear the language's caches first (Python: `PYTHONDONTWRITEBYTECODE=1`, no `__pycache__`).
-- Run the break, then copy its `broken:` line from what `scripts/break.py` printed. A line
+- Run the break, then copy its `broken:` line from what `tooling/breaks/break.py` printed. A line
   written before the run differed from the report.
 - On Windows, `bash` may be WSL's, which never starts the check ("execvpe(/bin/bash) failed"):
   name Git Bash by its full path (`"C:/Program Files/Git/bin/bash.exe" -c "..."`). `break.py`
@@ -259,7 +264,7 @@ Breaks on purpose:
   merge failed four lines (bearing D10.20): two breaks shared a name, two lines had no entry,
   one ended in "(close, D10.19)". The rules are in
   [Evidence at the close](specs/README.md#evidence-at-the-close). Before opening the closing
-  PR, commit the close and run `python scripts/close-evidence.py --rehearse day-NN/close-the-day`:
+  PR, commit the close and run `python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`:
   it replays the branch as its merge into `main` would, moves no ref, and writes
   `evidence-rehearsal.json`. CI runs the same on the PR ("A closed day's evidence replays"). On
   bearing's Day 10 branch as it stood before its merge, it fails those lines. It is not the replay
@@ -272,15 +277,15 @@ Breaks on purpose:
 
 The dashboard script and the PR checks:
 
-- `scripts/spec-drift.py` reads `main` by name: on a branch it shows `main`. To see a branch's
+- `dashboard/build/spec-drift.py` reads `main` by name: on a branch it shows `main`. To see a branch's
   effect, clone into a scratch directory, merge the branch with `--no-ff`, and run there. Pass
   `--cache <scratch>/c.json` by hand; `--build` and `--out` do not go together. Its output holds
   an en dash: grep it with `grep -a`.
 - In a spec, put in backticks only identifiers, paths and commands; quote literal output. The gap
   reads backticked snake_case and camelCase names as code.
-- CI runs `scripts/behaviour-index.py` to check `Replaces:` lines.
-- Before pushing: `PR_BRANCH=<branch> PR_TITLE="<title>" python scripts/pr-names.py main HEAD`,
-  `git diff --numstat main...HEAD`, and `python scripts/check-links.py` on each Markdown file
+- CI runs `tooling/start/behaviour-index.py` to check `Replaces:` lines.
+- Before pushing: `PR_BRANCH=<branch> PR_TITLE="<title>" python tooling/gates/pr-names.py main HEAD`,
+  `git diff --numstat main...HEAD`, and `python tooling/gates/check-links.py` on each Markdown file
   touched. Re-read the PR body's counts and `broken:` lines. Never force-push without the
   maintainer's OK.
 
