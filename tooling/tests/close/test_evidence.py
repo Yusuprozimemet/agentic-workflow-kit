@@ -33,7 +33,9 @@ def spec(test="CliTest.test_a", verify="echo 0    # 0", report="AssertionError: 
             f"## Verify\n```bash\n{verify}\n```\n")
 
 
-class EvidenceTest(unittest.TestCase):
+class Repo(unittest.TestCase):
+    """The fixture: a repository with one day's close merged, and helpers to write and run a spec in it."""
+
     def setUp(self):
         self.repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
@@ -93,6 +95,10 @@ class EvidenceTest(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #4 from me/day-01/close-the-day-2",
                  "day-01/close-the-day-2")
 
+
+class EvidenceTest(Repo):
+    """Each check a spec's close makes, and what it reports."""
+
     def test_evidence_that_holds_passes(self):
         run = self.run_evidence(spec())
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -122,6 +128,18 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertEqual(len(self.failures(run)), 1, run.stdout)
         self.assertIn("CliTest.test_renamed → not defined", run.stdout)
+
+    def test_a_test_moved_per_the_path_map_is_found_at_its_new_place(self):
+        self.write("tooling/path-map.json",
+                   json.dumps({"moves": [{"from": "tests/test_x.py", "to": "driver/tests/test_x.py", "pr": 3}]}))
+        self.write("driver/tests/test_x.py", "class MovedTest(unittest.TestCase):\n    def test_x(self):\n        pass\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "tests/test_x.py moved")
+        text = spec(test="MovedTest.test_x")
+        self.close_with(text)
+        run = self.run_evidence(text)
+        self.assertEqual([line.split(" at ")[0] for line in self.failures(run)], [])  # " at <commit>" differs per run
+        self.assertEqual(run.returncode, 0)
 
     def test_a_test_in_a_root_tests_py_is_found_and_one_in_another_module_is_not(self):
         run = self.run_evidence(spec(test="RootTest.test_b"))
@@ -156,6 +174,18 @@ class EvidenceTest(unittest.TestCase):
         run = self.run_evidence(spec(verify=f"true && git rev-parse main | cat    # {self.base}"))
         self.assertEqual(run.returncode, 0, run.stdout)
 
+    def test_a_git_verify_line_about_a_commit_made_after_the_close_is_not_applicable(self):
+        self.write("app.txt", "later\n")
+        self.git("add", "app.txt")
+        self.git("commit", "-q", "-m", "after the close")
+        later = self.git("rev-parse", "--short", "HEAD").strip()
+        run, report = self.report(spec(verify=f"git diff --exit-code {later} -- app.txt"))
+        self.assertEqual((self.statuses(report)["verify/1"], run.returncode), ("not_applicable", 0))
+        self.assertIn(f"{later} is not in this close's history", run.stdout)
+        # a commit the close has is still asked: close.txt came after the base
+        run, report = self.report(spec(verify=f"git diff --exit-code {self.base} -- close.txt"))
+        self.assertEqual((self.statuses(report)["verify/1"], run.returncode), ("failed", 1))
+
     def test_main_given_to_another_command_or_repository_is_left_as_written(self):
         # Day 05's Verify ran `bearing snapshot <fixture repo> main`: the fixture's own branch.
         for verify in ("echo main    # main", "git -C . rev-parse --abbrev-ref main    # main"):
@@ -172,6 +202,34 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("reported 'AssertionError: broken', the spec says 'AssertionError: something else'",
                       run.stdout)
+
+    def test_the_dashboard_s_replay_leaves_every_break_to_replay_history(self):
+        # #211, N4: the page's replay and recheck.yml's disagreed; the page now reads breaks from one.
+        text = spec(report="AssertionError: something else")
+        self.close_with(text)
+        run = self.run_evidence(text, (BREAK,), "--no-breaks")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("C1.1 broken: the ok removed → replayed by recheck.yml: replay-history.json", run.stdout)
+
+    def test_the_dashboard_s_replay_skips_a_criterion_added_after_the_close(self):
+        # C11.24: added by a spec change after Day 11's close, its test is "not defined" at the close.
+        self.close_with(spec())
+        text = spec(more="- [x] C1.2 **hold** — Test: `CliTest.test_later`.\n")
+        run = self.run_evidence(text, (BREAK,), "--no-breaks")
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("C1.2 added after the close → not in day-01-x.md at", run.stdout)
+        self.assertNotIn("test_later", run.stdout)
+        run = self.run_evidence(text)
+        self.assertIn("CliTest.test_later → not defined", run.stdout)
+
+    def test_a_recorded_report_that_holds_a_uuid_still_replays(self):
+        # the break runs once with --replay: a uuid in the report is compared with the spec, not refused
+        message = "AssertionError: session 00000000-0000-4000-8000-000000000000 was not resumed"
+        check = [sys.executable, "-c", f"import sys; sys.exit({message!r}) if 'broken' in open('app.txt').read() "
+                 "else None"]
+        run = self.run_evidence(spec(report=message), breaks=(dict(BREAK, command=check),))
+        self.assertEqual(run.returncode, 0)  # no output in the message: it holds the uuid
+        self.assertEqual(run.stdout.count("all evidence holds"), 1)
 
     def test_a_name_recorded_twice_fails_rather_than_replay_the_last(self):
         # bearing #66: two breaks named alike, and the second entry replaced the first.
@@ -242,6 +300,18 @@ class EvidenceTest(unittest.TestCase):
         run = self.run_evidence(spec(), breaks=(dict(BREAK, passes=True),))
         self.assertEqual(run.returncode, 1)
         self.assertIn("failed with the break in: this near miss should pass", run.stdout)
+
+    def test_a_posix_only_break_is_not_applicable_on_windows_and_replays_elsewhere(self):
+        # A break the check cannot see: replayed, it fails; on Windows it is not replayed at all.
+        blind = dict(BREAK, command=[sys.executable, "-c", "pass"], posix_only=True)
+        run, report = self.report(spec(), breaks=(blind,))
+        check = [c for d in report["days"] for c in d["checks"] if c["kind"] == "break"][0]
+        if os.name == "nt":
+            self.assertEqual((check["status"], check["diagnostic"]),
+                             ("not_applicable", "a POSIX-only break: not replayed on Windows"))
+        else:
+            self.assertEqual(check["status"], "failed", check)
+            self.assertIn("The check passed with the break in", check["diagnostic"])
 
     def test_a_break_recorded_at_a_commit_runs_there_not_at_the_close(self):
         check = [sys.executable, "-c", "import os, sys; sys.exit('AssertionError: broken') if 'broken' in "
@@ -485,6 +555,66 @@ class ShortSpecTest(unittest.TestCase):
         self.assertIn("no merged change/other on main", self.run_evidence("specs/changes/other.md").stdout)
         self.write("specs/keep-ok.md", SHORT)
         self.assertIn("neither a day spec nor a short spec", self.run_evidence("specs/keep-ok.md").stdout)
+
+
+# A second criterion whose recorded break no longer fails: its find and replace are the same, so the check passes.
+FINE = dict(BREAK, what="the fine removed", replace="ok")
+TWO_CRITERIA = spec(verify="echo 1    # 0", more=(
+    "- [x] C1.2 **new** — Test: `CliTest.test_a`.\n"
+    "      broken: the fine removed → AssertionError: broken (#2)\n"))
+
+
+class CriterionTest(Repo):
+    """--criterion replays only the named criteria's checks, from one spec, and runs no Verify line."""
+
+    def limited(self, *criteria, text=TWO_CRITERIA):
+        """The run with --criterion for each of criteria, and the report it wrote."""
+        flags = [f for c in criteria for f in ("--criterion", c)]
+        run = self.run_evidence(text, (BREAK, FINE), *flags, "--json", "report.json")
+        with open(os.path.join(self.repo, "report.json"), encoding="utf-8") as f:
+            return run, json.load(f)
+
+    def by_key(self, report):
+        return {c["id"].split("/", 1)[1]: c for c in report["days"][0]["checks"]}
+
+    def test_one_criterion_replays_its_checks_alone(self):
+        run, report = self.limited("C1.1")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        ids = [c["id"].split("/", 1)[1] for c in report["days"][0]["checks"]]
+        self.assertEqual(ids, ["close", "C1.1/test/CliTest.test_a", "C1.1/proof", "C1.1/break/the ok removed"])
+
+    def test_the_other_criterion_fails_on_its_own_break(self):
+        run, report = self.limited("C1.2")
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertEqual(self.by_key(report)["C1.2/break/the fine removed"]["status"], "failed")
+        self.assertFalse([k for k in self.by_key(report) if k.startswith("C1.1")], run.stdout)
+
+    def test_an_unknown_criterion_fails(self):
+        run, report = self.limited("C1.9")
+        self.assertEqual(run.returncode, 1, run.stdout)
+        check = self.by_key(report)["C1.9/criterion"]
+        self.assertEqual(check["status"], "failed")
+        self.assertIn("no criterion C1.9", check["diagnostic"])
+
+    def test_criterion_and_cache_cannot_go_together(self):
+        run = self.run_evidence(TWO_CRITERIA, (BREAK,), "--criterion", "C1.1", "--cache", "cache.json")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("--criterion cannot go with --cache", run.stderr)
+
+    def test_criterion_takes_one_spec_and_a_criterion_id(self):
+        run = subprocess.run([sys.executable, SCRIPT, "specs/day-01-x.md", "specs/day-02-y.md", "--criterion", "C1.1"],
+                             cwd=self.repo, env=GIT_ENV, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("--criterion takes exactly one spec", run.stderr)
+        run = self.run_evidence(TWO_CRITERIA, (BREAK,), "--criterion", "bogus")
+        self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+        self.assertIn("not a criterion id: 'bogus'", run.stderr)
+
+    def test_the_report_names_the_criteria_it_was_limited_to(self):
+        _, report = self.limited("C1.1")
+        self.assertEqual(report["days"][0]["criteria"], ["C1.1"])
+        _, report = self.report(TWO_CRITERIA)
+        self.assertIsNone(report["days"][0]["criteria"])
 
 
 if __name__ == "__main__":

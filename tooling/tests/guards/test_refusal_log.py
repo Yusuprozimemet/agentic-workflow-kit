@@ -12,14 +12,15 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "guards")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+HERE = os.path.join(ROOT, "tooling", "guards")
 sys.path.insert(0, HERE)
 import refusal_log  # noqa: E402
 
 
 def load(name):
-    # token-usage.py, the one script loaded, is in tooling/
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(os.path.dirname(HERE), name + ".py"))
+    # token-usage.py, the one script loaded, moved to tooling/ (#338)
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(ROOT, "tooling", name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -58,8 +59,8 @@ class GuardsLogTest(unittest.TestCase):
         self.assertTrue(got[0]["reason"].startswith("read-guard: "))
 
     def test_step_guard_logs_a_refusal(self):
-        os.makedirs(os.path.join(self.dir, ".claude", "state"))
-        with open(os.path.join(self.dir, ".claude", "state", "step-guard.json"), "w") as f:
+        os.makedirs(os.path.join(self.dir, ".claude", "state", "step-guard"))
+        with open(os.path.join(self.dir, ".claude", "state", "step-guard", "s2.json"), "w") as f:
             json.dump({"session_id": "s2"}, f)
         agent = {"session_id": "s2", "tool_name": "Agent", "tool_input": {"subagent_type": "Explore"}}
         self.assertEqual(run("step-guard.py", "pre", agent, self.env).returncode, 2)
@@ -115,6 +116,17 @@ class CountsTest(unittest.TestCase):
         out = os.path.join(self.dir, "refusals.json")
         load("token-usage").write_refusals(out, os.path.join(self.dir, "none.jsonl"))
         self.assertFalse(os.path.exists(out))
+
+    def test_token_usage_finds_the_log_module_in_its_own_process(self):
+        # Without this test's sys.path: token-usage.py finds refusal_log.py in tooling/guards/ by itself.
+        out = os.path.join(self.dir, "refusals.json")
+        code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('t', sys.argv[1]); "
+                "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.write_refusals(sys.argv[2], sys.argv[3])")
+        done = subprocess.run([sys.executable, "-c", code, os.path.join(ROOT, "tooling", "token-usage.py"), out, self.log],
+                              capture_output=True, text=True, cwd=self.dir)
+        self.assertEqual(done.returncode, 0, done.stderr.strip().splitlines()[-1:])
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), refusal_log.counts(self.log))
 
 
 if __name__ == "__main__":

@@ -68,7 +68,7 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
     stashed, CLAUDE.md "The implementer") and says what it reported, "FAILED (failures=2)";
     the closing PR copies it into the Evidence as "seen red first on `<sha>`'s code". In
     wordtally, Days 4 and 5 recorded their breaks but not this, and each close had to run it.
-    `tooling/breaks/seen-red.py` does that run for tests under `tests/` (CLAUDE.md "The implementer").
+    `tooling/breaks/seen-red.py` does that run for tests under `tests/`, `dashboard/tests/` or `tooling/tests/` (CLAUDE.md "The implementer").
     Give every `new` criterion a `Test:` field with backticked test names immediately after
     the colon, for example Test: `ExampleTest.test_new_behavior`. Replace the template's
     example with a real test. Separate multiple names with commas or "and". `Evidence:`
@@ -107,6 +107,13 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   - A check whose break bites on one system only (a carriage return on Windows) says so, and
     that a local run there guards it, not CI: CI's Linux run passes either way. In wordtally,
     Days 2 and 4 had one each.
+  - A break's report must be one any run prints again, on Windows and on Linux: no pid, session
+    id, commit hash, time, temporary name, absolute path or path separator. The test prints a
+    fixed word in its place (`<uuid>`, `<head>`). In the driver, up to its Day 7, 21 Defect lines
+    were reports that did not replay, 12 of them the same problem come back (its D03.17 to
+    D07.40). `tooling/breaks/break.py` runs the check twice with the break in and refuses a report
+    that differs between the runs, or that holds a pid, a uuid, a commit hash or an absolute
+    path, a fixture's fixed one included: it cannot tell that from a real one.
   - The closing PR copies breaks; it does not run the first one. A criterion whose only
     `broken:` lines the close itself ran was a check no track had shown can fail: record it as a
     `Defect` (`found: close`). In jobmatch-microservices, four of the paper's six spec escapes
@@ -220,7 +227,18 @@ prints them as `manifest: {...}` above its `broken:` line, and a track PR record
 beside the `broken:` line, so the close copies each entry instead of rebuilding it from the
 merged code. Copy it from the raw body (`gh pr view <n> --json body`), not the rendered page,
 which drops a level of backslashes, and check that each entry parses. A break run with `--cwd`, or on a file outside the directory it ran from, prints
-`manifest: none` with the reason: run it from the repository root. Optional
+`manifest: none` with the reason: run it from the repository root. `break.py --record` writes
+the entry into the manifest itself (`specs/breaks/day-NN.json` on a `day-NN/` branch,
+`specs/breaks/<slug>.json` on `change/<slug>`, or the path given), with two more keys the
+replay ignores: `report`, the `broken:` line's report, and `blob`, the `git hash-object` of the
+file before the break. A second run with the same `what` replaces its entry. A track records
+each break so and commits the manifest with its code: `python tooling/breaks/break-lines.py`
+prints the `manifest:` and `broken:` lines of the entries the branch added, to paste into the PR
+body unretyped, and CI's "A track's breaks replay" runs the recorded entries in place of a body
+line of the same `what`. At the close, `python tooling/breaks/break-lines.py --spec specs/day-NN-slug.md`
+fails a spec `broken:` line with no entry, a name recorded twice, or a report other than the
+recorded one, and prints each recorded entry the spec does not cite as the line to put under its
+criterion; it runs nothing, which the rehearsal does. Optional
 `at` names the historical commit when the close no longer contains the text to edit;
 `passes: true` marks a near miss that must pass with the mutation in; `expect_stdout` holds
 the regex the break gave `break.py --expect-stdout`, for a check judged by what it prints
@@ -233,6 +251,40 @@ twice. The `broken:` line's report may end in a PR number in brackets, "(#12)", 
 else: the replay strips only that, so "(close, D10.19)" makes the line differ. A break that
 cannot replay (on another repository, or replaced by a later one) is written as a sentence
 that says why, not as a `broken:` line.
+
+**CI's Linux report is the one the record keeps.** When "A track's breaks replay" says a recorded
+entry `differs`, it saves Linux's report as the run's `linux-reports` artifact:
+`gh run download <run-id> -n linux-reports`, then `python tooling/breaks/break.py --take-reports
+linux-reports.json` writes each into its entry, and `break-lines.py` prints the lines again. Its
+output names both commands. Never retype a report into the record.
+
+**A later PR re-records or retires an earlier Day's break.** CI checks every closed Day's in-force
+break on every PR, and fails one whose find no longer occurs exactly once, in its file or in the
+one a split listed in `tooling/path-map.json` took it to ("no longer applies"; its line names both
+commands). The fix lands in the PR that moved the code:
+
+- **Re-record** when the break still makes sense on the new code: `break.py --record
+  specs/breaks/day-NN.json` under the same `--what` and command, with a find that occurs once both
+  here and at Day NN's close (the Day's replay runs the entry there; break.py refuses a find the
+  close lacks). The entry replaces the old one. If its report differs from the Day's `broken:`
+  line, change that line in the Day's spec too, and say so in the PR.
+- **Retire** when no find fits both: `break.py --retire specs/breaks/day-NN.json --what "<what>"`
+  pins the entry with `at`, the commit where HEAD left `main` (or `--at <commit>`), after checking
+  its find occurs once there. It runs nothing. The Day's replay runs it there, and track-breaks
+  reports it "pinned". A later re-record replaces it.
+
+Either way, `python tooling/breaks/break-lines.py --spec specs/day-NN-slug.md` checks the Day's spec
+against the record, and the PR says which breaks it re-recorded or retired, and why. A break
+under a criterion a later Day replaced (`Replaces:`) is not checked, and needs neither.
+
+**A file that moves keeps its records readable.** `tooling/path-map.json` lists each move,
+`{"from": <old path>, "to": <new path>, "pr": <n>}`, a file or a folder, and each split, the same
+three keys with one item for each new file a file gave text to, files only.
+`tooling/path_map.py` reads a path an old manifest, test name or freeze line names at its new
+place, when the commit read lacks the old path and holds the new one: the replay finds a moved
+test folder, a break follows its find into the file a split took it to, and "Frozen files stay
+unedited" passes a pure move of a frozen path to where the map says it went. The kit ships the
+map empty; the pull request that makes a move or a split adds its item.
 
 A box the close leaves unticked needs its reason under it, indented like the criterion's other
 lines: `Not proven: <why>`. The replay reports each unticked criterion as "not proven" and passes
@@ -260,14 +312,17 @@ run for that merge commit with `gh run list --workflow evidence.yml --commit <sh
 a failed, missing, pending or cancelled run blocks advancement. Inspect the checks and retain
 the evidence artifact. For a local run on fresh `main`, use
 `python tooling/close/evidence.py specs/day-NN-slug.md --ref main --json evidence.json`.
-Retain the report and inspect each result: named tests are checked for existence under `tests/`,
+Retain the report and inspect each result: named tests are checked for existence under `tests/` and the folders `tooling/path-map.json` moved tests to,
 Verify commands are executed, and recorded breaks are replayed at historical commits.
 Replay finds a **merged closing commit**; the post-merge gate cannot block its own closing PR's
 merge. What can is the rehearsal: on a pull request the same check, "A closed day's evidence
 replays", replays a closing branch (`day-NN/close-the-day`, `change/<slug>`) as its merge would
 be, and passes any other branch with "not a closing branch"; required in branch protection, it
 blocks a close whose evidence does not replay. Run it before opening the PR, on the committed
-branch: `python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`. A rehearsal does not
+branch: `python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`. With `--text-only`
+it reads the spec's `broken:` lines against the manifest and replays nothing; CI runs
+the whole of it. Unlike the replay after the merge, a rehearsal also fails a ticked `new`
+criterion with no break to replay. A rehearsal does not
 replace the replay after the merge: `main` can move in between, and a squash merge is found by its
 title, which a rehearsal never sees. The workflow's manual dispatch accepts an optional
 day number to replay a previously closed day on `main`. A short spec replays the same way at its

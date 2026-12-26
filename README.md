@@ -102,6 +102,11 @@ Control activation in a copied kit (CI checks must also be required in branch pr
   On a pull request the same check rehearses a closing branch's replay before the merge
   (`tooling/close/close-evidence.py --rehearse`); it blocks the merge only once required in branch
   protection.
+- **Track breaks replay:** "A track's breaks replay" (`.github/workflows/track-breaks.yml`) reports
+  on every pull request: a day's track replays its breaks and the day's earlier tracks' on Linux,
+  and every branch checks that each closed Day's in-force breaks still apply. Required by name, it
+  blocks a merge on a break that no longer replays (in the driver, Day 10's #151 and #152 merged
+  with it red while it was not).
 - **Auditor guard hook:** active by default in Claude Code sessions that load
   `.claude/settings.json`; guards the configured auditors' commands and stop state. It is a
   command guard, not a sandbox (`CLAUDE.md`, "The auditors").
@@ -124,7 +129,7 @@ the CI checks gate its PRs, and every agent's work reaches `main` only through o
 
 | Agent | Tools | Hooks that act on it | What checks its work |
 |---|---|---|---|
-| main session | all | `step-guard.py` (after "merged": no subagent, repository edit, branch, commit, push or PR until a new session); `read-guard.py`; `cap-output.py` | every CI check on its PRs; the maintainer's merge; the evidence replay after a close |
+| main session | all | `step-guard.py` (after "merged": no subagent, repository edit, branch, commit, push or PR until a new session); `read-guard.py`; `cap-output.py`; `session-size.py` (warns at 150k tokens of context, refuses nothing) | every CI check on its PRs; the maintainer's merge; the evidence replay after a close |
 | implementer | Read, Edit, Write, Grep, Glob, Bash | `read-guard.py`; `cap-output.py` | the main session's diff review, full checks and breaks (`break.py`); then the PR's CI, "Track tests seen red" and the project's tests among them |
 | plan-auditor, spec-auditor | Read, Grep, Glob, Bash | `auditor-guard.py` (writing git and `gh` commands refused; repository compared at its stop); `read-guard.py`; `cap-output.py` | the maintainer, who decides what becomes a PR |
 | security-ops-, agentic-engineering-, architecture-auditor | Read, Grep, Glob, Bash | as the plan-auditor | the maintainer; the three reports are read side by side |

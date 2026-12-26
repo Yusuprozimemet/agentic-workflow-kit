@@ -1,0 +1,47 @@
+name: Track breaks
+
+# A track PR's breaks, and the day's earlier tracks', replayed on Linux on the PR's merge commit, as
+# the close's replay will (tooling/breaks/track-breaks.py). `edited` too: the fix for a line that does not
+# replay is a new line in the PR body, and the check runs again on it. On every branch, track or not,
+# each closed Day's in-force breaks must still apply, and they run when the PR touches them.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  track-breaks:
+    name: A track's breaks replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # All of history: HEAD^1, main's side of the merge, is what the PR's changes are diffed against,
+      # and an earlier Day's break may check against an older commit (Day 10's C10.31 diffs from 495bf69).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The criteria in force are read with spec-drift.py's parser (behaviour-index.py), which needs
+      # numpy; the kit has no requirements.txt of its own to name it.
+      - run: pip install numpy
+      # PROJECT: install what the replayed checks need, as evidence.yml does.
+      - name: Install what the replayed checks need
+        run: if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+      # The branch name and the PR number come through the environment, never into the script's text.
+      - name: Replay the track's breaks
+        env:
+          BRANCH: ${{ github.head_ref }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: python tooling/breaks/track-breaks.py --branch "$BRANCH" --pr "$PR" --base HEAD^1 --reports linux-reports.json
+      # A recorded report Linux words otherwise: break.py --take-reports writes it into the record.
+      - uses: actions/upload-artifact@v4
+        if: failure() && hashFiles('linux-reports.json') != ''
+        with:
+          name: linux-reports
+          path: linux-reports.json
