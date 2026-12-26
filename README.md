@@ -206,6 +206,8 @@ for this repository only:
 - [kit/CHANGES.md](kit/CHANGES.md): the changes proposed and made, each with its decision.
 - [kit/v2-manifest.md](kit/v2-manifest.md): each file's treatment when the pilot's tooling came
   back into the kit.
+- [kit/v3-manifest.md](kit/v3-manifest.md): each file's treatment as the driver's tooling and
+  dashboard come back into the kit, with the pull request that brings it (CHANGES item 142).
 - [kit/ASSESSMENT.md](kit/ASSESSMENT.md): what the kit's evidence establishes, what it does not,
   and the next steps; the whole-workflow comparison is deferred for token cost (CHANGES item 91).
 - [kit/replay/](kit/replay/README.md): a frozen replay set of 16 cases for the spec-auditor,

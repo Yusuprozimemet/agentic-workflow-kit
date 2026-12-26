@@ -2490,3 +2490,78 @@ if a reliable, small rule can be defined; use the explicit review step now.
 - `broken: track-red.py reads a command's exit 1 on the base as no failure → AssertionError: 1 != 0 : FAIL: C1.1: tests.test_app.T.test_double_a_string reports FAILED (failures=1) (exit 1) on b1b962a: it does not see the change`
 - `broken: setup-check.py --kit still fails each kept placeholder → AssertionError: Lists differ: [('FAIL', '<!-- PROJECT left in CLAUDE.md, l[53 chars] 1')] != [('ok', "--kit: 2 Markdown files keep their [44 chars]ld")]`
 - `broken: track-red.py runs a command whose program is missing → AssertionError: 1 != 2 : Traceback (most recent call last):`
+
+## v3: the driver's tooling and dashboard
+
+Sources: the driver (`agentic-workflow-driver`) at its tag `dashboard-v3` (`50a4f50`), the kit at
+its tag `kit-v2` (`bddfbb7`), and their common base, the kit at `393dda6`, which the driver was
+started from on 2026-11-06. Manifest: [`v3-manifest.md`](v3-manifest.md).
+
+### 142. The inventory, the decisions and the order of the pull requests
+
+The driver ran 25 Days on the kit's workflow and changed it as it went: `scripts/` became
+`tooling/<group>/`, the dashboard was rebuilt in `dashboard/` (about 34,000 lines with its tests,
+where the kit's is about 3,400), and it added three agents, 22 scripts and the rules that go with
+them. A project copied from the kit today starts without any of that; woordjes was copied from
+`bddfbb7` on 2026-12-26 and waits for this. No code changes in this item: it records what was
+found and decided.
+
+- **The inventory.** Of the driver's 295 files in `tooling/`, `dashboard/`, `.claude/`, `.github/`,
+  `docs/` and `specs/README.md`: 179 go to the kit as they are, 78 go with changes, 38 stay the
+  driver's. Each has a row in the manifest with its treatment, the pull request that brings it
+  and what changes.
+- **What the changes are.** Day and pull request numbers from the driver's history held as
+  constants (`SPLIT_FROM = 12`, `PR_LAYERS_FROM = 16`, `FROM = 437`, `PLAN_LINES_FROM = 11` and
+  eight more); the driver product's lists (its seven abilities, its test groups, the page's gate
+  list `PIPE`, the level cards); `driver/tests` and other paths of the driver's; two imports of
+  the `driver` package; `driver-runs.json` treated as required; placeholders the driver filled
+  in; and tests that read the driver's own specs, notebook and tables.
+- **Decided by the maintainer, 2026-12-26:**
+  1. The kit takes the driver's layout: `tooling/<group>/`, `tooling/tests/`, `dashboard/`.
+  2. Graph 11 and the driver's run counts stay in the page as optional, drawn where a driver ran
+     the project; `driver reviewer` stays a `found:` value. The counter itself
+     (`tooling/counts/driver-runs.py`) stays the driver's.
+  3. The driver's note and pull request numbers in copied code stay as written; rule text that is
+     edited anyway says whose they are.
+  4. The counts move to the `dashboard-data` branch, with its two session hooks and
+     `recheck.yml`. The new build reads the counts from nowhere else, so the closing PR no longer
+     commits `docs/dashboard/token-usage.json`, `refusals.json` and `gates.json`.
+  5. The merge gate is CI and the auditors, and the maintainer's merge is a go-ahead, as the
+     driver's CLAUDE.md states it: no required review, and administrators held to the checks.
+     This becomes the rule for every project made from the kit.
+  6. The "pulls on the gap" panel (#113) is dropped: it is not in the new page. The field it
+     read, `rows[].gap_full`, is still written, so it can be ported later.
+  7. Day thresholds default to Day 1: a new project has no earlier Days to leave out.
+  8. `kit/replay`'s 16 spec-auditor cases stay apart from the new `specs/agent-cases/`: the two
+     formats have not been compared.
+- **The order, eight pull requests.** Each brings copies checked by hash against the tag, with
+  its hand edits listed, and carries an `Oversized:` line.
+  1. This record.
+  2. The layout move only: `scripts/` to `tooling/<group>/`, the page and its build to
+     `dashboard/`, every reference updated, no behaviour changed.
+  3. Guards, breaks and evidence, and the track gates, with `track-breaks.yml` and the spec
+     rules that name them.
+  4. Token counts, plan links and the dashboard as a copy, with `replay-history.py`,
+     `publish-counts.py`, `dashboard.yml` and `recheck.yml`. The old page goes;
+     `kit/starter-check.py` is reworked for the new one, and `kit/compare-page.py` with
+     `kit/page/` is retired.
+  5. The dashboard made the kit's: thresholds and the driver's lists into
+     `dashboard/config.json`, driver runs optional, the page's text, gate list and tables, and
+     the PR template's user story.
+  6. The agents: track-reviewer and `brief-check.py`, agents with cases, the relabel once a
+     phase, the spec-auditor's brief, the close's views, the phase table, the outside review.
+  7. Code size and its hook, `setup-check.py`, the `tests.yml` skeleton, `pre-push.py`,
+     `pr-times.py`, `tooling/README.md`.
+  8. The docs: CLAUDE.md's five principles and `docs/procedure.md`, the README, the workflow and
+     architecture pages, the instrument-auditor, `SOURCE.md`, and the tag `kit-v3`.
+- **Between pull request 4 and the tag `kit-v3` the kit is not to be copied:** its page still
+  says the driver's things until 5, and its rules are whole only at 8.
+- **Not checked yet,** each left to the pull request that brings the file: whether `plan-links.py`,
+  `agent-cases.py` and the cell view accept empty `specs/plan/`, `specs/agent-cases/` and
+  `specs/fixes.json`; whether `.gitignore` covers the new state folders; who writes
+  `driver-runs.json` when the driver runs another project; the build on a repository with a
+  GitHub remote and no pull request.
+- **A correction of mine.** The report first gave 177 as is and 80 with changes. Two files,
+  `tooling/close/relabel.py` and its test, were "with changes" only for `driver reviewer`, which
+  decision 2 keeps: 179 and 78. The four readers' own totals did not add up either; the counts
+  here are from their per-file lines, which the manifest's generator counted again.
