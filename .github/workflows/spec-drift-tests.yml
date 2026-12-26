@@ -2,12 +2,11 @@ name: Dashboard metric tests
 
 # The dashboard's drift and gap are only worth reading if they move when they
 # should. dashboard/tests/test_spec_drift.py builds small repositories and checks that
-# they do. The tests job runs every tooling/tests/test_*.py and tooling/tests/*/test_*.py, the two
-# tests that stay beside their scripts (tooling/test_*.py, tooling/start/test_*.py) and, in one
-# unittest run, everything under dashboard/tests/: that one and the tests of each tool (token counts, frozen files, breaks on purpose, the blind relabel, evidence,
+# they do: tests.yml runs that one, with everything under dashboard/tests/. The tests job here runs every
+# tooling/tests/test_*.py and tooling/tests/*/test_*.py, and the two tests that stay beside their scripts
+# (tooling/test_*.py, tooling/start/test_*.py): each tool's (token counts, frozen files, breaks on purpose, the blind relabel, evidence,
 # seen-red and track-red whatever TRACK_RED_RUNNER is, the auditors' hook, ...), on every pull
-# request that touches a script or a file they read. A new test file runs without an edit here;
-# the page's tests in dashboard/tests/dashboard_page/ run through dashboard/tests/test_dashboard_page.py, which finds them.
+# request that touches a script or a file they read. A new test file runs without an edit here.
 # The token counts also run on Windows, where a transcript's path can pass 260 characters.
 
 on:
@@ -21,6 +20,7 @@ permissions:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       run: ${{ steps.diff.outputs.run }}
     steps:
@@ -34,7 +34,7 @@ jobs:
       - name: Compare with the base
         id: diff
         env:
-          PATHS: '^(tooling/(tests/)?([^/]+/)?[^/]+\.py$|tooling/path-map\.json$|\.claude/agents/.*\.md$|\.claude/settings\.json$|dashboard/config\.json$|dashboard/(page/(js/[^/]+\.js|css/[^/]+\.css|[^/]+\.json|index\.html)|build/[^/]+\.py|build/pipeline/([^/]+/)?[^/]+\.py|build/pipeline/contract\.json|tests/(dashboard_page/)?[^/]+\.py|README\.md)$|specs/(fixes\.json|plan/.*|_template\.md)$|docs/lab-notebook\.md$|\.github/(workflows/[^/]+\.yml|pull_request_template\.md)$|\.flake8$)'
+          PATHS: '^(README\.md$|tooling/(tests/)?([^/]+/)?[^/]+\.py$|tooling/(README\.md|path-map\.json)$|\.claude/agents/.*\.md$|\.claude/settings\.json$|dashboard/config\.json$|dashboard/(page/(js/[^/]+\.js|css/[^/]+\.css|[^/]+\.json|index\.html)|build/[^/]+\.py|build/pipeline/([^/]+/)?[^/]+\.py|build/pipeline/contract\.json|tests/(dashboard_page/)?[^/]+\.py|README\.md)$|specs/(fixes\.json|plan/.*|_template\.md)$|docs/lab-notebook\.md$|\.github/(workflows/[^/]+\.yml|pull_request_template\.md)$|\.flake8$)'
         run: |
           files=$(git diff --name-only HEAD^1 HEAD)
           if grep -qE "$PATHS" <<< "$files"; then run=true; else run=false; fi
@@ -45,12 +45,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # numpy for the dashboard's tests, PyYAML for service-wiring.py's.
+      # numpy for the tests that import the dashboard's build, PyYAML for those that read a workflow.
       - run: pip install numpy pyyaml
       # Each file in its own log group; every one runs, and the job fails if any did.
       - name: Every tooling/test_*.py, tooling/start/test_*.py, tooling/tests/test_*.py and tooling/tests/*/test_*.py
@@ -63,9 +64,6 @@ jobs:
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
-      # The page's tests draw it in node, which the runner has.
-      - name: Everything under dashboard/tests/
-        run: python -m unittest discover -s dashboard/tests -t .
 
   # The long-path regression: Windows refuses a path past 260 characters that does not start
   # with \\?\, and glob skips such a folder without a word. On Linux the test passes either way.
@@ -74,6 +72,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -87,6 +86,7 @@ jobs:
   starter:
     name: The starter names no project
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -105,6 +105,7 @@ jobs:
     if: always()
     needs: [changes, test, token-windows, starter]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every job passed or had nothing to do
         env:

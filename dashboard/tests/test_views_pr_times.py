@@ -24,8 +24,8 @@ def row(number, kind="code", ci=200, shard=100, sessions=1, steps=None, **own):
         "ci": ci,
         "rerun": 0,
         "jobs": {
-            "Driver tests, shard 1": 50,
-            "Driver tests, shard 2": shard,
+            "Project tests, shard 1": 50,
+            "Project tests, shard 2": shard,
             "Track tests seen red": 900,
         },
         "sessions": sessions,
@@ -159,7 +159,7 @@ class PrTimesTest(unittest.TestCase):
             flags([row(435, ci=301, shard=241)], 435),
             [
                 "CI took 5:01, over its limit of 5:00",
-                "Driver tests, shard 2 took 4:01, over 4:00 of the 5:00 it is stopped at",
+                "Project tests, shard 2 took 4:01, over 4:00 of the 5:00 it is stopped at",
             ],
         )
         got = cells([row(435, ci=301, shard=241)], 435)
@@ -174,13 +174,14 @@ class PrTimesTest(unittest.TestCase):
         self.assertIn("usual for code", flags([*past, row(440, ci=200)], 440)[0])
 
     def test_the_test_job_is_the_one_the_workflow_stops_at_five_minutes(self):
-        if not os.path.isfile(os.path.join(ROOT, ".github", "workflows", "tests.yml")):
-            self.skipTest("no .github/workflows/tests.yml yet: the project's own test workflow (kit/v3-manifest.md, PR 7)")
         with open(os.path.join(ROOT, ".github", "workflows", "tests.yml"), encoding="utf-8") as f:
             job = re.search(
-                r"name: Driver tests, shard .*?timeout-minutes: (\d+)", f.read(), re.DOTALL
+                r"name: Project tests, shard .*?timeout-minutes: (\d+)", f.read(), re.DOTALL
             )
         self.assertEqual(job.group(1), "5")
+        # Only that job is timed as a test job, by the name the workflow gives it.
+        timed = [n for n in ("Project tests, shard 1", "Other tests, shard 1", "Dashboard tests") if views.pr_times.__globals__["JOB"].match(n)]
+        self.assertEqual(timed, ["Project tests, shard 1"])
 
     def test_the_maintainers_wait_and_the_sessions_own_work_are_shown_and_never_red(self):
         rest = {"session's own work": 60, "waiting for the maintainer": 60}
@@ -233,14 +234,14 @@ class PrTimesTest(unittest.TestCase):
 
     def test_every_step_the_counter_writes_has_a_column(self):
         path = os.path.join(ROOT, "tooling", "counts", "pr-times.py")
-        if not os.path.isfile(path):
-            self.skipTest("no tooling/counts/pr-times.py yet: the counter whose steps these columns are (kit/v3-manifest.md, PR 7)")
         spec = importlib.util.spec_from_file_location("pr_times_counter", path)
         counter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(counter)
         view = views.pr_times.__globals__
         shown = {*view["STEPS"], view["OPEN"], *view["MERGE"], *view["REST"]}
         self.assertEqual(shown, set(counter.ORDER))
+        # and the counter times from the pull request the medians start at (`counted_from.pr_times`)
+        self.assertEqual(counter.FIRST, view["COUNTED_FROM"]["pr_times"])
 
     def test_the_usual_row_is_what_the_next_one_of_a_kind_is_held_to(self):
         rows = [row(n, pre_push=s) for n, s in ((437, 100), (438, 200), (439, 900))]

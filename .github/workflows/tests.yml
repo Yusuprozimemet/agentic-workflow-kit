@@ -1,0 +1,77 @@
+name: Tests
+
+# The project's own tests, and the dashboard's. The kit's other workflows test only the kit's tools.
+#
+# On pull requests and on main, not on every branch push: with `push:` unfiltered, each push to
+# a branch with an open PR runs this twice, and both appear as checks on the PR. The pull_request
+# run of the job "Tests" is the one branch protection requires by name: it passes only when every
+# job before it did.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # PROJECT: the project's own tests. Replace the last step with the project's setup and its test
+  # command (the README's "Starting a project from it"), and add the same command to PROJECT_TESTS in
+  # tooling/gates/pre-push.py. Until then this passes only while specs/ has no Day: a project whose
+  # tests never ran must not merge a Day's work on a green "Tests".
+  #
+  # Keep the name's "Project tests, shard N": the dashboard reads the slowest shard by it. A suite
+  # near 5 minutes has outgrown its shard: split it over more numbers in the matrix, each running
+  # its part by ${{ matrix.shard }}, rather than raising the limit.
+  project:
+    name: Project tests, shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the project's tests
+        run: |
+          if ls specs/day-*.md > /dev/null 2>&1; then
+            echo "::error::specs/ has a Day and this job runs no test yet: put the project's test command here"
+            exit 1
+          fi
+          echo "not configured: no Day yet, and no test command"
+
+  dashboard:
+    name: Dashboard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy
+      # The page's tests draw it in node, which the runner has.
+      - name: Run the dashboard's tests
+        run: python -m unittest discover -s dashboard/tests -t .
+
+  # if: always(), or GitHub skips this job when a job before it fails, and a skipped required
+  # check counts as passed. Unlike the gate of spec-drift-tests.yml, a skipped job fails here, and
+  # so does a run that read no result at all.
+  tests:
+    name: Tests
+    if: always()
+    needs: [project, dashboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job of the test run succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ -n "$RESULTS" ] || exit 1
+          for r in $RESULTS; do
+            case "$r" in success) ;; *) exit 1 ;; esac
+          done
