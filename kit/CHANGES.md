@@ -3057,9 +3057,10 @@ other and failed there, which turned the copy's required "Dashboard metric tests
 
 - **The README's rule for `main`** (`test_the_readme_rule_requires_the_same_checks` in
   `test_setup_check.py`, `test_the_kit_rule_lets_no_one_bypass` in `test_setup_required.py`): skipped
-  when there is no `kit/` folder. In the kit both run as before.
-- **`test_every_script_a_workflow_runs_is_there`** (`test_pre_push.py`): without a `kit/` folder, a
+  when `kit/SOURCE.md` is absent. In the kit both run as before. The sign is a tracked file, not the
+  folder: an ignored `__pycache__` can keep `kit/` in place after its files are deleted.
+- **`test_every_script_a_workflow_runs_is_there`** (`test_pre_push.py`): without that file, a
   script under `kit/` may be missing, but only when its step's `if:` asks
-  `hashFiles('<that script>') != ''`. In the kit a missing script still fails.
-- **Not covered.** CI does not run the tooling tests in a copy: `starter-check.py` builds one and does not
+  `hashFiles('<that script>') != ''`. In the kit a missing script still fails the test.
+- **Not covered.** Were `kit/SOURCE.md` removed or renamed in the kit itself, all three would go quiet there. CI does not run the tooling tests in a copy: `starter-check.py` builds one and does not
   start them, so the next test that leans on `kit/` or the kit's README is again found by hand.

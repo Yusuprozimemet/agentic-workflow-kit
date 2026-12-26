@@ -207,7 +207,7 @@ class CopiedListsTest(unittest.TestCase):
             self.assertEqual([c for c in conditions if c.strip() != "always()"], [], f"{check} ({file})")
 
     # A project started from the kit has deleted kit/ and writes its own README.
-    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "kit")), "kit/ removed: the README is the project's")
+    @unittest.skipUnless(os.path.isfile(os.path.join(ROOT, "kit", "SOURCE.md")), "kit/ removed: the README is the project's")
     def test_the_readme_rule_requires_the_same_checks(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             rule = re.search(r"```json\s*\n\s*(\{\"required_status_checks\".*?)```", f.read(), re.S).group(1)

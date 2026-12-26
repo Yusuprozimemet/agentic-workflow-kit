@@ -253,7 +253,7 @@ class PrePushTest(unittest.TestCase):
     # script, and only behind that condition: without it the step fails there.
     def test_every_script_a_workflow_runs_is_there(self):
         root = os.path.join(HERE, "..")
-        in_kit = os.path.isdir(os.path.join(root, "kit"))
+        in_kit = os.path.isfile(os.path.join(root, "kit", "SOURCE.md"))
         missing = sorted(
             f"{flow}: {path}"
             for flow, _, jobs in workflows()
