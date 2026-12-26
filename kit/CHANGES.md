@@ -2863,3 +2863,64 @@ there gets every count from Day 1.
   145): it did not move to the project file here. The roles "rung" and "rail" and `run_use` are
   the driver's model of a product: a project whose product has no such split names every ability
   a rung. `src/` in `file-stations.json` is a guess at where a project keeps its code.
+
+### 147. The agents: the track-reviewer, agents with cases, the relabel once a phase, from the driver
+
+Pull request 6 of item 142's order. A brief is now checked against the tree and read by an agent of
+its own before the implementer starts, a brief can be counted on known cases, and the close prints
+its defect views. CLAUDE.md does not name any of it yet: that is pull request 8's.
+
+- **Copied as they are, 10 files,** each equal to the driver's by git blob: `brief-improver.md`,
+  `relabel.py`, `close-views.py`, `brief-check.py`, `case-count.py`, the tests of those four scripts,
+  and `specs/_short-template.md`.
+- **Agents.** `track-reviewer.md` is new, without the driver's own reviewer. `implementer.md` and
+  `spec-auditor.md` take the driver's rules with the kit's placeholders back; the implementer keeps
+  the kit's model. A paragraph in the spec-auditor's and the track-reviewer's says their note numbers
+  are the driver's and not to be looked for here. `defect-rater.md` runs at a phase's last close.
+- **`agent-cases.py` runs without the driver.** The `driver` package loads only for a
+  `"kind": "review"` case set, and a project without it is told so. An agent with no case file, or
+  none in it, starts nothing: one line and exit 1. As copied, a missing file was a traceback.
+  `improve-loop.py` stops the same way, before it clears its last run.
+- **`phase-table.py`** names the Day the rehearsal split from `counted_from.rehearsal`, and none at 1.
+- **`docs/outside-review.md`** cited a merge reviewer, case counts and a section of CLAUDE.md that the
+  kit does not have. The counts are now said to be the driver's.
+- **`specs/README.md`** gains three sections (the writer's self-check, reviewing a track's diff, kinds
+  that came back), headed by a line saying their IDs and counts are the driver's; the "Red today" and
+  `Assumed` rules; `found: track-reviewer`, `at:` and `catchable:`, from Day 1 unless `counted_from`
+  says otherwise; the close's printed views; the relabel once a phase; at most 24 criteria a Day; a
+  test-only fix as an area branch; and how the re-check shows a retired break. A sentence
+  naming a list the new page does not have ("Criteria first broken at the close") is gone. Both spec
+  templates have the new fields, `_template.md` with `rehearsal`, which the driver's lacks.
+- **CI.** `pr-checks.yml` gains the job "A changed brief shows its case count". It needs only Python and
+  git, and passes where there is no `specs/agent-cases/`. The new tests that import the dashboard's
+  pipeline run in "Drift and gap move when they should", which installs numpy.
+- **Checked.** The 41 test files under `tooling/` run 687 tests, 6 skipped (35 and 617 before); the
+  dashboard's 748 are unchanged, 3 skipped. `starter-check.py` passes its 5 steps;
+  `setup-check.py --kit` still prints 11 `ok`. Each tool ran once on the kit's empty state:
+  `case-count.py` finds no brief with cases, `phase-table.py` prints a table with no column,
+  `close-views.py` prints its three blocks from a one-line spec, and `agent-cases.py` and
+  `improve-loop.py` say there are no cases. No agent was started: the new briefs are unmeasured here.
+- **Seen failing.** As copied, three of the seven test files failed: the two on agents could not import
+  `driver`, and `test_phase_table.py` failed 2 tests, its table assuming Day 12.
+  `seen-red.py --base origin/main` gave a line for four files, each red because its script is not on
+  `main`; it refused the other three for what their failure line held (a path to Python twice,
+  "[221 chars]" once).
+- `broken: an agent with no cases file is not said to have none → AssertionError: 'no known cases: there is no specs/agent-cases/rater.json' not found in 'FileNotFoundError'`
+- `broken: an empty case set is counted → AssertionError: 'agent-cases: rater has no known cases: specs/agent-cases/rater.json lists none' != 'CalledProcessError'`
+- `broken: a review case set goes on without the driver package → AssertionError: 'this project has no driver package' not found in 'CalledProcessError'`
+- `broken: improve-loop starts on an agent with no known cases → AssertionError: SystemExit not raised`
+- `broken: the phase table names Day 1 as the Day the rehearsal split → AssertionError: Lists differ: [] != ['Found after the close: evidence replay, ']`
+- **Six tests are skipped here,** those on the driver's reviewer. Nothing in the kit runs that part of
+  `agent-cases.py`, only the refusal to run it.
+- **Mistakes of mine.** The check for the driver first came after a git call, so a project without it
+  got git's error; its test caught that. Two assertions could not be recorded as a break (a shortened
+  value) or could have started a real `claude` with the break in, and were rewritten first.
+- **Manifest rows corrected,** 11. `defect-rater.md`, `docs/outside-review.md` and
+  `test_improve_loop.py` were "as is" and needed an edit: now 168 as is and 89 with changes.
+- **Left for later pull requests.** The template's `pre-push.py` box (7). CLAUDE.md still says the
+  relabel runs at every close and does not name the track-reviewer, `brief-check.py` or the outside
+  review; `docs/workflow.md`'s copy of the size-of-change table lacks the test-only fix (8). "A changed
+  brief shows its case count" is not a required check until `setup-check.py` names it (7).
+- **Open.** The kit ships no cases, so `case-count.py` checks nothing until a project writes some, and
+  the two formats of cases (decision 8) are still not compared. The page's gate list does not show the
+  case count; the driver's does not either.
