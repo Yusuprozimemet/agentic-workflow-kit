@@ -2616,3 +2616,58 @@ paths that name it change. The driver's own versions of the tools arrive from pu
   `python scripts/read-guard.py`, which exits 2 for a missing file, and every Bash, Read and Edit
   is refused. This pull request was made in a scratch worktree for that reason. After the merge:
   pull in a terminal, then start a new session. `CLAUDE.md` has the pitfall.
+
+### 144. Guards, breaks and evidence, and the track gates, from the driver
+
+Pull request 3 of item 142's order. The tools arrive at the driver's content at `dashboard-v3`;
+the rules that name them are edited by hand.
+
+- **Copied as they are, 29 files,** each equal to the driver's by sha256 with line endings
+  normalised: 13 new, 15 in place of the kit's, and `test_track_red.py`, which was equal already.
+  New: `break-lines.py`, `track-breaks.py`, `lost-asserts.py`, `session-size.py`, `path_map.py`,
+  their five tests, `test_auditor_clone.py`, `test_guards_root.py` and
+  `.github/workflows/track-breaks.yml`. Grown: `break.py`, `close-evidence.py`, `evidence.py`,
+  `invariants.py`, `auditor-guard.py`, `step-guard.py`, `refusal_log.py`, their seven tests and
+  `test_seen_red.py`.
+- **Copied with changes, 4 files.** `seen-red.py`: `driver/tests` out of `TESTS` and the
+  docstring. `track-red.py`: `driver/tests` out of the listing; that it no longer fails where
+  there is no `tests/` stays. `tooling/guards/README.md`: the move was the kit's #116, and the
+  `file-size.py` row waits for its script in pull request 7. `tooling/path-map.json`:
+  `{"moves": [], "splits": []}`.
+- **In steps, 3 files.** `.claude/settings.json` gains the driver's hook line for
+  `session-size.py`, after every tool call. `pr-checks.yml` gains the lost-asserts step, Python
+  with numpy in "Frozen files stay unedited" (the holds are read with the dashboard's parser),
+  the requirements install before the seen-red run, and the driver's 15-minute timeout on each
+  of the nine jobs. `specs/README.md` gains the rule on a break's report, `break.py --record` with
+  `break-lines.py`, the Linux report, re-record and retire, the path map, and `--text-only`.
+- **Day thresholds.** None is in the copied code. The driver's rule "From Day 12 a track records
+  each break so" is the kit's from Day 1 (decision 7).
+- **Left for later pull requests,** though the driver has them beside these rules: the "Red
+  today" and `Assumed` rules and the three new sections of `specs/README.md` (6, with the
+  spec-auditor's brief and the track-reviewer), the `rehearsal` value of `found:` (5, with the
+  dashboard that reads it), `pre-push.py` running `--text-only` (7), and "A track's breaks
+  replay" in the required checks (7, when `setup-check.py` names it). The implementer's brief
+  and the PR template still describe a break without `--record` (6 and 5).
+- **`CLAUDE.md` and `README.md`,** the kit's own: `seen-red.py --expect` and what it refuses,
+  the check run twice and `--restore`, a recorded break and its replay in CI, the lost-asserts
+  warning, the session-size warning, the auditor guard's wrappers, fetch and content hash.
+- **Checked.** 32 test files run 719 tests; 25 ran 547 before. `setup-check.py --kit` prints the
+  same 11 `ok` and 2 `FAIL`; `starter-check.py` passes its 5 steps; `compare-page.py` finds 70 of
+  70 boxes the same; `check-links.py` names the same four placeholder lines. On this branch
+  `track-breaks.py` finds no Day to check, `lost-asserts.py` no test removed and `invariants.py`
+  nothing frozen. From item 142's "not checked yet": `.gitignore` covers what these guards write
+  (`.claude/state/`).
+- **Seen failing.** Before the hook line, `test_session_size.py` failed 1 of its 5 tests: no
+  command in the settings named the guard. `seen-red.py --base origin/main` on each of the 15
+  new or changed test files: 11 gave a `seen red:` line, and 4 failed but were refused for what
+  their failure line held (`test_break.py` a value unittest shortened to "[N chars]";
+  `test_break_lines.py`, `test_track_breaks.py` and `test_guards_root.py` a path on this
+  machine).
+- `broken: the session-size hook names a folder the guard is not in → AssertionError: 2 != 0 : can't open file`
+- `broken: seen-red no longer takes a test beside its script under tooling/ → AssertionError: 2 != 0 : seen-red.py: no test file differs from main (under a tests/ folder, a tests.py at the root, or a test_*.py under tooling/): there is no new test to see red`
+- `broken: track-red lists no test of a root tests.py → AssertionError: 1 != 0 : FAIL: C1.1: `T.test_double_a_string` matches 0 tests on the head, not one`
+- **Manifest rows corrected,** five: `test_track_red.py` came in pull request 2; `seen-red.py`,
+  `track-red.py`, the guards' README and `pr-checks.yml` say what this pull request found.
+- **Open.** A project copied before the layout move whose closed Days name `scripts/` paths
+  needs those moves in its own `tooling/path-map.json`: the kit's map is empty because the kit
+  has no Day. Nothing here writes them.

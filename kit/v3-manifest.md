@@ -70,7 +70,7 @@ Not in the table:
 | `.github/workflows/README.md` | `.github/workflows/README.md` | as is | - | identical: nothing to bring |
 | `.github/workflows/dashboard.yml` | `.github/workflows/dashboard.yml` | with changes | 4 | general: the `dashboard-data` header, timeouts; wording at :7 and :34 |
 | `.github/workflows/evidence.yml` | `.github/workflows/evidence.yml` | as is | 2 | paths and a 30-minute timeout |
-| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; comments at :48, :177, :279-280 |
+| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; in PR 3 also the nine 15-minute timeouts, numpy for the holds' parser and the requirements install before the seen-red run; comments at :48, :177, :279-280 |
 | `.github/workflows/recheck.yml` | none | as is | 4 | new; re-runs the breaks of criteria in force after each merge |
 | `.github/workflows/setup-check.yml` | none | with changes | 7 | new; weekly; :4 points at `docs/kit.md`; needs the secret `SETUP_CHECK_TOKEN` |
 | `.github/workflows/spec-drift-tests.yml` | `.github/workflows/spec-drift-tests.yml` | with changes | 2, 4 | the kit's `starter` job, which the driver removed, stays and is reworked for the new page |
@@ -236,9 +236,9 @@ Not in the table:
 | `tooling/agents/improve-loop.py` | none | with changes | 6 | new; drafts a brief change from an agent's misses; the docstring example (:4) names the driver's reviewer |
 | `tooling/breaks/break-lines.py` | none | as is | 3 | new; prints or checks a PR's `manifest:` and `broken:` lines from the record |
 | `tooling/breaks/break.py` | `scripts/break.py` | as is | 3 | the kit's, grown: `--record`, `--retire`, `--restore`, `--take-reports`, `--replay`, a two-run stability check |
-| `tooling/breaks/seen-red.py` | `scripts/seen-red.py` | with changes | 3 | the kit's, grown: `--expect` and two refusals; `TESTS` (:48) names `driver/tests` |
+| `tooling/breaks/seen-red.py` | `scripts/seen-red.py` | with changes | 3 | the kit's, grown: `--expect` and two refusals; `TESTS` (:48) and the docstring (:8) name `driver/tests`, which comes out; `dashboard/tests`, `tooling/tests` and a test beside its script stay |
 | `tooling/breaks/track-breaks.py` | none | as is | 3 | new; replays a track PR's breaks on the PR's code |
-| `tooling/breaks/track-red.py` | `scripts/track-red.py` | with changes | 3 | the kit's; unittest discovery also takes `driver/tests` (:59) |
+| `tooling/breaks/track-red.py` | `scripts/track-red.py` | with changes | 3 | the kit's; unittest discovery also takes `driver/tests` (:59), which comes out, and no longer fails where there is no `tests/`, which stays |
 | `tooling/close/close-evidence.py` | `scripts/close-evidence.py` | as is | 3 | the kit's, grown: `--text-only`, `--new-needs-break`, `--no-breaks` |
 | `tooling/close/close-views.py` | none | as is | 6 | new; prints the close's three defect views; imports the dashboard's pipeline |
 | `tooling/close/evidence.py` | `scripts/evidence.py` | as is | 3 | the kit's, grown: `--criterion`, `--new-needs-break`, `--no-breaks`, moved test folders through the path map |
@@ -261,7 +261,7 @@ Not in the table:
 | `tooling/gates/pre-push.py` | none | with changes | 7 | new; runs every CI check locally; `RULE_TESTS` (:63-64), the "Tests" line, ruff and `--runner unittest` are the driver's, and its lines must match the kit's workflows |
 | `tooling/gates/service-wiring.py` | `scripts/service-wiring.py` | as is | 2 | paths only |
 | `tooling/gates/test-parallel.py` | none | stays | - | the driver's own test runner: its folder (:41) and timings |
-| `tooling/guards/README.md` | none | with changes | 3 | the index of the guards; line 4 cites the driver's move PR |
+| `tooling/guards/README.md` | none | with changes | 3, 7 | the index of the guards; line 4 cites the driver's move PR; the `file-size.py` row (:15) waits for its script |
 | `tooling/guards/auditor-guard.py` | `scripts/auditor-guard.py` | as is | 3 | the kit's, grown: wrappers, a fetch into another clone, a content hash at stop; two more agents named |
 | `tooling/guards/cap-output.py` | `scripts/cap-output.py` | as is | 2 | paths only |
 | `tooling/guards/file-size.py` | none | as is | 7 | new; warns when an edited file is over its limit; needs `code-size.py` |
@@ -281,7 +281,7 @@ Not in the table:
 | `tooling/tests/breaks/test_break_lines.py` | none | as is | 3 | follows `break-lines.py` |
 | `tooling/tests/breaks/test_seen_red.py` | `scripts/test_seen_red.py` | as is | 3 | follows `seen-red.py` |
 | `tooling/tests/breaks/test_track_breaks.py` | none | as is | 3 | follows `track-breaks.py` |
-| `tooling/tests/breaks/test_track_red.py` | `scripts/test_track_red.py` | as is | 3 | paths only |
+| `tooling/tests/breaks/test_track_red.py` | `scripts/test_track_red.py` | as is | 2 | paths only: equal to the driver's since the layout move |
 | `tooling/tests/close/test_close_evidence.py` | `scripts/test_close_evidence.py` | as is | 3 | follows `close-evidence.py` |
 | `tooling/tests/close/test_close_views.py` | none | as is | 6 | follows `close-views.py` |
 | `tooling/tests/close/test_evidence.py` | `scripts/test_evidence.py` | as is | 3 | follows `evidence.py` |

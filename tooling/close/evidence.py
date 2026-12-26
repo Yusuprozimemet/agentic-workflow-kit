@@ -9,7 +9,7 @@ the spec), its breaks in specs/breaks/<slug>.json:
 - every test a ticked criterion names (`CliTest.test_name`) is defined there, in a class of that
   name under tests/ or in a tests.py at the root;
 - every line of the Verify block runs, with bash, in a scratch worktree at that commit, and gives
-  what its comment says. A comment is a list split at ", ", a trailing "(...)" dropped: "nothing"
+  what its comment says (a git line naming a commit made after the close is not applicable). A comment is a list split at ", ", a trailing "(...)" dropped: "nothing"
   wants no output, "exit N" that exit status, and anything else a line of output that is it or
   starts with it and a space. A line with no comment wants exit 0. `main` given to git on this
   repository means the close's first parent, so a line written as `git diff main` reads the day's
@@ -28,7 +28,9 @@ the spec), its breaks in specs/breaks/<slug>.json:
 The breaks file is a list of {"what", "file", "find", "replace", "command"}, "what" being the text
 of the `broken:` line before its last arrow and unique in the file (a name recorded twice fails),
 "file" a path from the repository root, and "command" an argument list run from that root, `bash`
-meaning Git's bash on Windows. Three keys are optional:
+meaning Git's bash on Windows. Four keys are optional:
+"posix_only": true for a break no Windows run can see (`os.setpgid` there changes nothing), which
+a replay on Windows reports not applicable and a replay elsewhere runs as any other;
 "passes": true for a near miss that passes by design, which break.py does not record (it exits 1);
 "at": a commit to run the break at instead of the close, when the close no longer has what the
 break edits; and "expect_stdout": the regex break.py's --expect-stdout took, for a check judged by
@@ -39,17 +41,23 @@ unticked one with no `Not proven:` line, a hold criterion with no `broken:` line
 ticked criterion. A criterion checked by a command instead of a named test, and a `broken: none →
 <why>`, are recorded as not applicable, with the reason.
 
+With --criterion ID (repeatable) only the named criteria's checks replay, from one spec, and the Verify
+block does not run: a partial replay is not the close's, so it cannot go with --cache, which keeps only
+whole replays. An ID the spec does not have fails.
+
 Item 6 of the lab notebook's open items: no step checked the evidence a close ticks a box on. It
 prints one line per check and exits 1 if any failed or could not run. With --json PATH it also
 writes the same checks as a report (docs/spec-drift-improvement.md, Step 2): each with an id, a
 kind, its criterion and the commit it ran at, and a status, passed, failed, error (the checker
-could not run it) or not_applicable; and what was checked, from which inputs, by which runner. It
+could not run it) or not_applicable, a proof check also its proved_by (`proved_by` below, null for
+an unticked criterion); and what was checked, from which inputs, by which runner. It
 changes no file outside the worktree but that report.
 """
 import argparse
 import datetime
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -61,8 +69,12 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BREAK = os.path.join(HERE, os.pardir, "breaks", "break.py")
+_spec = importlib.util.spec_from_file_location("path_map", os.path.join(HERE, os.pardir, "path_map.py"))
+path_map = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(path_map)
 
-CRITERION = re.compile(r"^- \[([ x])\] (C\d+\.\d+|S-[a-z0-9]+(?:-[a-z0-9]+)*\.\d+)\b")
+CRITERION_ID = r"C\d+\.\d+|S-[a-z0-9]+(?:-[a-z0-9]+)*\.\d+"
+CRITERION = re.compile(rf"^- \[([ x])\] ({CRITERION_ID})\b")
 CHANGE_MERGE = re.compile(r"^Merge pull request #\d+ from \S+/change/([a-z0-9]+(?:-[a-z0-9]+)*)$")
 SQUASHED = re.compile(r" \(#\d+\)$")
 TEST = re.compile(r"`(\w+)\.(test_\w+)`")
@@ -185,6 +197,13 @@ def not_proven(lines):
     return next((m.group(1).strip() for line in lines[1:] if (m := NOT_PROVEN.match(line))), None)
 
 
+def proved_by(tests, command, broken, reason):
+    """What proved a ticked criterion, every kind found, in this order: "test", "command", "break";
+    ["reader"] when none of them but a `Not proven:` line; [] when nothing. The dashboard ranks them."""
+    found = [k for k, hit in (("test", tests), ("command", command), ("break", broken)) if hit]
+    return found or (["reader"] if reason else [])
+
+
 def spec_at(commit, path):
     """The spec's text at the commit, or "" when it is not there."""
     prefix = git("-C", os.path.dirname(os.path.abspath(path)), "rev-parse", "--show-prefix").strip()
@@ -198,8 +217,10 @@ def verify_lines(text):
 
 
 def test_exists(commit, cls, name):
-    # tests/ as in most projects, or one tests.py at the root as in python-json-pointer
-    hits = git("grep", "-l", "-E", rf"^class {cls}\b", commit, "--", "tests", "tests.py", check=False).split()
+    # tests/ as in most projects, or one tests.py at the root as in python-json-pointer; and the folders
+    # tooling/path-map.json moved tests to, which an older commit does not hold
+    dirs = path_map.test_dirs(path_map.load())
+    hits = git("grep", "-l", "-E", rf"^class {cls}\b", commit, "--", *dirs, "tests.py", check=False).split()
     for hit in hits:  # <commit>:<path>
         if re.search(rf"^\s+def {name}\(", git("show", hit), re.M):
             return True
@@ -243,6 +264,24 @@ def at_base(command, base):
         else part
         for part in parts
     )
+
+
+HEX = re.compile(r"(?<![\w./-])[0-9a-f]{7,40}(?![\w./-])")
+
+
+def later_pin(line, commit):
+    """The first commit a git Verify line names that `commit` does not have in its history, or None:
+    a spec change wrote the line after this close, about a commit made after it (Day 12's `83cf2f2`)."""
+    m = COMMENT.match(line)
+    command = m.group(1) if m else line
+    if not re.match(r"\s*git\s", command):
+        return None
+    for word in HEX.findall(command):
+        sha = git("rev-parse", "--verify", "-q", f"{word}^{{commit}}", check=False).strip()
+        if sha and subprocess.run(["git", "merge-base", "--is-ancestor", sha, commit],
+                                  capture_output=True).returncode == 1:
+            return word
+    return None
 
 
 def run_verify(line, worktree, base, env):
@@ -299,7 +338,7 @@ def run_break(entry, worktree, env):
     if command[0] == "bash":
         command = [bash(), *command[1:]]
     expect = ["--expect-stdout", entry["expect_stdout"]] if "expect_stdout" in entry else []
-    run = subprocess.run([sys.executable, BREAK, "--file", os.path.join(worktree, entry["file"]),
+    run = subprocess.run([sys.executable, BREAK, "--replay", "--file", os.path.join(worktree, entry["file"]),
                           "--find", entry["find"], "--replace", entry["replace"], "--what", entry["what"],
                           "--cwd", worktree, *expect, "--", *command],
                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
@@ -332,15 +371,20 @@ def input_file(path):
     return record
 
 
-def check_spec(path, ref):
-    """One spec's record: what it was checked from and at, and its checks."""
+def check_spec(path, ref, only=None, new_needs_break=False, no_breaks=False):
+    """One spec's record: what it was checked from and at, and its checks; only, a partial replay's criteria.
+    new_needs_break, the rehearsal's: a ticked `new` criterion with no break to replay fails too (#212, S21).
+    no_breaks, the dashboard's (close-evidence.py --all): its breaks, and the criteria a spec change added
+    after the close, are left to recheck.yml's replay-history.json, the page's one source for them (#211, N4)."""
     name = os.path.basename(path)
     record = {"spec": input_file(path), "day": None, "change": None, "close_sha": None, "verify_base_sha": None,
-              "breaks": None, "checks": []}
+              "breaks": None, "criteria": list(only) if only else None, "checks": []}
 
-    def add(key, kind, status, label, diagnostic=None, criterion=None, sha=None):
+    def add(key, kind, status, label, diagnostic=None, criterion=None, sha=None, proof=None):
         record["checks"].append({"id": f"{name}/{key}", "kind": kind, "criterion": criterion, "sha": sha,
                                  "status": status, "label": label, "diagnostic": diagnostic})
+        if kind == "proof":  # null for an unticked criterion: not proven
+            record["checks"][-1]["proved_by"] = proof
 
     day = re.match(r"day-(\d{2})-", name)
     # A short spec, specs/changes/<slug>.md, replays at the merge of change/<slug>.
@@ -368,10 +412,24 @@ def check_spec(path, ref):
     add("close", "close", "passed", f"{name}: {landed} in {commit[:7]}", sha=commit)
     found = criteria(text)
     ticked = {cid: lines for cid, lines in found.items() if lines[0].startswith("- [x]")}
-    if not ticked:
+    if not ticked and not only:
         add("criteria", "close", "failed", name, "no ticked criterion: nothing was checked")
+    for cid in only or []:
+        if cid not in found:
+            add(f"{cid}/criterion", "criterion", "failed", cid, f"no criterion {cid} in {name}", cid)
+    if only:
+        found = {cid: lines for cid, lines in found.items() if cid in only}
+        ticked = {cid: lines for cid, lines in ticked.items() if cid in only}
     # A Not proven: line counts as the close merged it, not as added to the spec since.
-    reasons = {cid: not_proven(lines) for cid, lines in criteria(spec_at(commit, path)).items()}
+    at_close = criteria(spec_at(commit, path))
+    reasons = {cid: not_proven(lines) for cid, lines in at_close.items()}
+    if no_breaks:
+        # A criterion a later spec change added names tests the close commit cannot have (C11.24).
+        for cid in [c for c in found if c not in at_close]:
+            add(f"{cid}/criterion", "criterion", "not_applicable", f"{cid} added after the close",
+                f"not in {name} at {commit[:7]}: replay-history.json checks it on later merges", cid)
+            del found[cid]
+            ticked.pop(cid, None)
 
     for cid, lines in found.items():
         reason = reasons.get(cid)
@@ -388,16 +446,17 @@ def check_spec(path, ref):
         command = COMMAND.search(body)
         broken = any(m and m.group(1) != "none" for m in map(BROKEN.match, joined(lines)))
         proof = [w for w, hit in (("a test", tests), ("a command", command), ("a break", broken)) if hit]
+        kinds = proved_by(tests, command, broken, reason)
         if not tests and (proof or reason):
             add(f"{cid}/test", "named_test", "not_applicable", f"{cid} named test",
                 f"none: checked by `{command.group(1)}`" if command else
                 "none: checked by its break" if broken else "none: judged by a reader", cid)
         if proof:
-            add(f"{cid}/proof", "proof", "passed", f"{cid} proved by {', '.join(proof)}", None, cid, commit)
+            add(f"{cid}/proof", "proof", "passed", f"{cid} proved by {', '.join(proof)}", None, cid, commit, kinds)
         else:
             add(f"{cid}/proof", "proof", "passed" if reason else "failed", f"{cid} proved by a reader" if reason
                 else f"{cid} proved by nothing", reason or "no test, command or break, and no Not proven: line "
-                f"under it at {commit[:7]}", cid, commit)
+                f"under it at {commit[:7]}", cid, commit, kinds)
 
     recorded, times = {}, {}
     if os.path.exists(breaks_file):
@@ -406,6 +465,10 @@ def check_spec(path, ref):
                 recorded[e["what"]] = e
                 times[e["what"]] = times.get(e["what"], 0) + 1
 
+    # A partial replay with no break to run reads the spec alone: no worktree, and no Verify block.
+    runs = [m for lines in ticked.values() for m in map(BROKEN.match, joined(lines)) if m and m.group(1) != "none"]
+    if only and not runs:
+        return record
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     worktree = tempfile.mkdtemp(prefix="evidence-")
     try:
@@ -416,23 +479,37 @@ def check_spec(path, ref):
         return record
     try:
         base = record["verify_base_sha"] = git("rev-parse", f"{commit}^1").strip()
-        commands = verify_lines(text)
-        if not commands:
+        commands = [] if only else verify_lines(text)  # a partial replay runs no Verify line
+        if not commands and not only:
             add("verify", "verify", "failed", "Verify", "no Verify block, or an empty one")
         for i, line in enumerate(commands, 1):
+            pin = later_pin(line, commit)
+            if pin:  # the day whose close has that commit asks it; this close cannot
+                add(f"verify/{i}", "verify", "not_applicable", f"Verify: {line.strip()}",
+                    f"{pin} is not in this close's history: the line was written after it", sha=commit)
+                continue
             why = run_verify(line, worktree, base, env)
             add(f"verify/{i}", "verify", "failed" if why else "passed", f"Verify: {line.strip()}", why, sha=commit)
         for cid, lines in ticked.items():
             found = [m.groups() for l in joined(lines) if (m := BROKEN.match(l))]
             if not found and "**hold**" in lines[0]:
                 add(f"{cid}/break", "break", "failed", f"{cid} broken:", "a hold criterion with no broken: line", cid)
+            elif new_needs_break and "**new**" in lines[0] and all(what == "none" for what, _ in found):
+                add(f"{cid}/break", "break", "failed", f"{cid} broken:", "a new criterion with no break the "
+                    "replay can run: it would stay 'holds, never broken'", cid)
             for what, report in found:
                 key, label = f"{cid}/break/{what}", f"{cid} broken: {what}"
                 if what == "none":
                     add(key, "break", "not_applicable", label, report.strip(), cid)
                     continue
+                if no_breaks:
+                    add(key, "break", "not_applicable", label, "replayed by recheck.yml: replay-history.json", cid)
+                    continue
                 if what not in recorded:
                     add(key, "break", "failed", label, f"no arguments in {breaks_file}", cid)
+                    continue
+                if recorded[what].get("posix_only") and os.name == "nt":
+                    add(key, "break", "not_applicable", label, "a POSIX-only break: not replayed on Windows", cid)
                     continue
                 if times[what] > 1:
                     add(key, "break", "failed", label, f"recorded {times[what]} times in {breaks_file}: "
@@ -455,11 +532,11 @@ def runner():
     """The checker's own revision, and whether its scripts differ from it."""
     at = lambda *args: subprocess.run(["git", "-C", HERE, *args], capture_output=True, text=True).stdout.strip()
     return {"revision": at("rev-parse", "HEAD") or None,
-            "dirty": bool(at("status", "--porcelain", "--", "evidence.py", "break.py")),
+            "dirty": bool(at("status", "--porcelain", "--", "evidence.py", os.path.join(os.pardir, "breaks", "break.py"))),
             "python": platform.python_version(), "platform": platform.platform()}
 
 
-def replay_key(path, ref):
+def replay_key(path, ref, no_breaks=False):
     """A hash of everything a spec's replay reads: the commit it replays at, its spec and breaks files,
     this checker's scripts, the project's dependency files and the Python running them; None when it
     has no close on ref. Two replays with the same key run the same checks on the same code."""
@@ -476,7 +553,7 @@ def replay_key(path, ref):
         return None
     if not commit:
         return None
-    h = hashlib.sha256(f"{commit}\n{platform.python_version()}\n".encode())
+    h = hashlib.sha256(f"{commit}\n{platform.python_version()}\n{'no breaks' if no_breaks else ''}".encode())
     # The repository root, as the spec path is relative to. PROJECT: add any other file the replayed
     # checks install from.
     for f in (path, breaks, os.path.abspath(__file__), BREAK, "pyproject.toml", "requirements.txt"):
@@ -505,6 +582,12 @@ def report_text(report):
     return "{\n" + ",\n".join(fields) + "\n}\n"
 
 
+def criterion_id(text):
+    if not re.fullmatch(CRITERION_ID, text):
+        raise argparse.ArgumentTypeError(f"not a criterion id: {text!r}")
+    return text
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("specs", nargs="+")
@@ -512,7 +595,18 @@ def main(argv=None):
     p.add_argument("--json", metavar="PATH", help="also write the checks as a report")
     p.add_argument("--cache", metavar="PATH", help="reuse a spec's replay kept here when its replay_key is "
                    "unchanged and every check held; keep this run's held replays here")
+    p.add_argument("--new-needs-break", action="store_true",
+                   help="fail a ticked new criterion with no break to replay (the closing branch's rehearsal)")
+    p.add_argument("--criterion", action="append", metavar="ID", type=criterion_id,
+                   help="replay only this criterion's checks (repeatable; one spec only; skips the Verify block)")
+    p.add_argument("--no-breaks", action="store_true",
+                   help="the dashboard's replay: leave the breaks, and criteria added after the close, to "
+                   "recheck.yml's replay-history.json")
     a = p.parse_args(argv)
+    if a.criterion and a.cache:
+        p.error("--criterion cannot go with --cache: a partial replay is never kept")
+    if a.criterion and len(a.specs) != 1:
+        p.error("--criterion takes exactly one spec")
     sys.stdout.reconfigure(encoding="utf-8")
     report = {"schema": SCHEMA, "runner": runner(),
               "generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
@@ -523,14 +617,14 @@ def main(argv=None):
     for spec in a.specs:
         path, key, hit = spec.replace(os.sep, "/"), None, None
         try:
-            key = a.cache and replay_key(spec, a.ref)
+            key = a.cache and replay_key(spec, a.ref, a.no_breaks)
             hit = key and cache.get(path)
             if hit and hit.get("key") == key:
                 day = dict(hit["record"], reused_from=hit["replayed"])
                 print(f"reused  {path}: replayed {hit['replayed']}, nothing it reads has changed since")
             else:
                 hit = None
-                day = check_spec(spec, a.ref)
+                day = check_spec(spec, a.ref, a.criterion, a.new_needs_break, a.no_breaks)
         except Exception as e:  # what the checker did not foresee still leaves a report
             key = None
             day = {"spec": {"path": path}, "checks": [

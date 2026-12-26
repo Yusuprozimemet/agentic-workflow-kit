@@ -47,7 +47,10 @@ that qualifies (area branch, short spec, day spec) and say which in the PR.
    disagreement: the tag kept, and why, or changed in the Notes. Commit the break manifest
    `specs/breaks/day-NN.json` with the actual mutation arguments, the `manifest:` lines the
    track PRs recorded (format and example in
-   [`specs/README.md`](specs/README.md#evidence-at-the-close)). After this closing PR merges,
+   [`specs/README.md`](specs/README.md#evidence-at-the-close)); a track that ran its breaks with
+   `break.py --record` committed it already, and
+   `python tooling/breaks/break-lines.py --spec specs/day-NN-slug.md` checks the spec's `broken:`
+   lines against it and prints the ones it lacks. After this closing PR merges,
    on fresh `main`, run
    `python tooling/close/evidence.py specs/day-NN-slug.md --ref main --json evidence.json` and retain
    the report for local runs. CI replays automatically after the merge; check its run in step 5.
@@ -130,9 +133,12 @@ the others' reports: their disagreement is part of the result.
 
 "Read-only" is enforced as far as a hook can: `.claude/settings.json` runs
 `tooling/guards/auditor-guard.py` on every Bash command and every subagent's stop. For the five
-auditors with Bash it blocks a git command that changes a repository and a `gh` command that is
-not a read, and at the auditor's stop it compares HEAD, the refs, the stash and `git status` with
-what they were and sends the auditor back once if they changed; the main session and other agents
+auditors with Bash (and the track-reviewer and the instrument-auditor, which it names before
+their briefs arrive) it blocks a git command that changes a repository and a `gh` command that is
+not a read, behind a wrapper too (`env`, `timeout`, `xargs`, `bash -lc`); one write passes, a
+`git -C <absolute path> fetch` into another clone. At the auditor's stop it compares HEAD, the
+refs, the stash, `git status` and a hash of each file `git status` names with what they were, and
+sends the auditor back once if they changed; the main session and other agents
 pass. It is not a sandbox: it reads the command, not what a program does (`python -c` that writes
 a file gets through), and the stop sees only what git shows in this repository. The hooks sit in
 the project settings, not the agents' frontmatter: the VS Code extension's Claude Code (2.1.312)
@@ -153,9 +159,13 @@ implementer never commits or pushes.
 
 A brief that carries the spec's exact expected outputs lets the implementer finish in one pass.
 Every track PR shows its new tests failing first (`specs/README.md`). When the tests live under
-`tests/`, `python tooling/breaks/seen-red.py -- <the test command>` runs the branch's `tests/` on
+`tests/`, `dashboard/tests/` or `tooling/tests/`, or beside their scripts under `tooling/`,
+`python tooling/breaks/seen-red.py --expect <regex> -- <the test command>` runs the branch's tests on
 `main`'s code in a scratch worktree and prints the `seen red: ... → <what it reported>` line for
-the PR; exit 1 means they pass there. Otherwise, without a Track 0 or an extra commit, stash the
+the PR; exit 1 means they pass there, or ran no test, or fail for another reason than `--expect`,
+the spec's Red today, or a failure line holds what `break.py` refuses in a break's report (a
+uuid, a pid, a commit hash, an absolute path, "[N chars]"): the test is rewritten then, before
+the code, not at the break. Otherwise, without a Track 0 or an extra commit, stash the
 code change (`git stash push -- <the code's directory>`), run the new tests on `main`'s code,
 compare with what the spec says fails today, `git stash pop`, and put what they reported in the
 PR. CI's "Track tests seen red" re-runs each `new` criterion's test this way when the
@@ -178,13 +188,28 @@ every check CI runs that the local build does not -->
   Record it in one line, `broken: <what> → <what it reported>` (`specs/README.md`): the
   dashboard reads no other wording. `tooling/breaks/break.py` does one break this way and prints the
   line: one exact replacement, the file's bytes put back, the command run without a shell, a build
-  only with `clean`. Hand-run breaks have half-applied, skipped the compile, never started the
-  build, and lost unstaged work. Above the `broken:` line it prints `manifest: {...}`, the
+  only with `clean`, the check run twice with the break in. It refuses a report that differs
+  between the two runs or holds a pid, a uuid, a commit hash or an absolute path: have the test
+  print a fixed word there (`<uuid>`, `<head>`), in a fixture too. Hand-run breaks have
+  half-applied, skipped the compile, never started the build, and lost unstaged work. A break
+  stopped before it put the code back leaves its lock, and the next run refuses on it: put the
+  file back with `python tooling/breaks/break.py --restore`, never with `git checkout`, which takes
+  unstaged work with it. Above the `broken:` line it prints `manifest: {...}`, the
   break's entry for the close's break manifest: put it in the PR beside its `broken:` line.
   Paste it as printed into the body file and check it with `gh pr view <n> --json body`: retyped
   or passed through a shell string, it loses a level of backslashes (`\s` for `\\s`) and no
   longer parses or matches (bearing D01.21). GitHub's rendered page drops one too: copy from the
-  raw body.
+  raw body. On a `day-NN/` or `change/<slug>` branch, run it with `break.py --record` instead,
+  commit the manifest (`specs/breaks/day-NN.json`) with the code, and paste what
+  `python tooling/breaks/break-lines.py` prints. CI's "A track's breaks replay"
+  (`tooling/breaks/track-breaks.py`) replays the record, and the day's earlier tracks', on Linux on
+  the PR's merge commit: a report recorded on Windows, or a find this track rewrote, fails there
+  and not at the close. When CI's report differs, take it with `break.py --take-reports`; when
+  it says an earlier Day's break "no longer applies", re-record or retire it in this PR
+  ([Evidence at the close](specs/README.md#evidence-at-the-close)).
+- "Frozen files stay unedited" also warns, and never fails, when a pull request removes a test or
+  an assert from a test file already on `main`, though the count holds
+  (`tooling/gates/lost-asserts.py`): say in the PR why each was removed.
 - The PR diff must stay under **400 changed lines** (CI: "Diff stays reviewable"). If it does not,
   split the PR along a line where each part stands alone. An `Oversized:` line in the
   description turns the failure into a warning. <!-- PROJECT: each time Oversized: was used,
@@ -211,6 +236,7 @@ and who creates them, the setup scripts -->
   Every merge to `main` republishes it to [GitHub Pages](<!-- PROJECT: GitHub Pages URL -->).
 - **Whole-file Reads:** a PreToolUse hook (`tooling/guards/read-guard.py`) refuses a Read with no `offset`, `limit` or `pages` of a file over 8,000 bytes, and names its size and line count. Find the part with `grep -n` and read that range; to read all of it on purpose, give the `limit` it names. Edit works after a ranged Read. Images, PDFs and notebooks pass.
 - **Refusals:** step-guard, read-guard and auditor-guard each append every refusal to `.claude/state/refusals.jsonl` (gitignored; `tooling/guards/refusal_log.py`). `token-usage.py` counts it into `dashboard/page/refusals.json`, shown in the dashboard's "Hooks at work" table. Many of one kind mean a rule is read past or in the way: say so in the day's Notes.
+- **Session size:** a PostToolUse hook (`tooling/guards/session-size.py`) warns the maintainer and the session when the context passes 150k tokens, and again at each further 50k. It refuses nothing: finish the step, then start the new session.
 - **Long Bash output:** a PostToolUse hook (`tooling/guards/cap-output.py`) cuts stdout over 8,000 characters to its head and tail; the full output is in `.claude/tool-output/` (gitignored). Claude Code merges stderr into stdout, so a failing command's error comes back at the end of stdout with stderr `''`: it is cut, and the tail (last 3,000 characters) keeps it; the stderr guard only catches a separate stderr. An interrupted command is left whole, as is output of 30,000 characters or more, which Claude Code saves itself.
 
 ## Pitfalls this repository has already hit
@@ -254,9 +280,12 @@ Breaks on purpose:
   written before the run differed from the report.
 - On Windows, `bash` may be WSL's, which never starts the check ("execvpe(/bin/bash) failed"):
   name Git Bash by its full path (`"C:/Program Files/Git/bin/bash.exe" -c "..."`). `break.py`
-  refuses such a run rather than record it.
+  refuses such a run rather than record it. Git Bash rewrites a `/path` argument into a Windows
+  path, and `break.py` refuses the find or replacement that holds one: run it with
+  `MSYS_NO_PATHCONV=1`.
 - A check judged by what it prints, not its exit code (`grep -c` exits 1 at 0, a count): pass
-  `--expect-stdout <regex>`, its output without the break; break.py refuses if it does not match.
+  `--expect-stdout <regex>`, its output without the break; break.py refuses if it does not match,
+  or if it matches any output (`^$` under `re.M` does): for "prints nothing", `\A\Z`.
 - On a CRLF tree, a `git diff --exit-code` check prints git's CRLF warning, and `break.py`
   reports that warning as the check's line: run `git -c core.safecrlf=false diff ...`.
 - Replaying each manifest entry through `break.py` does not check the spec's `broken:` lines

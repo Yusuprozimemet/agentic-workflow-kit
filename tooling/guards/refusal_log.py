@@ -4,8 +4,8 @@
 
 step-guard.py, read-guard.py and auditor-guard.py call record() each time they refuse (exit 2). The
 log is .claude/state/refusals.jsonl in the project, gitignored: it holds local paths and session ids.
-token-usage.py, run at every close, writes counts() into dashboard/page/refusals.json, which is
-committed; the dashboard's "Hooks at work" table shows it. Only what the counts need goes there:
+token-usage.py, run by dashboard/build/publish-counts.py, writes counts() into refusals.json, which goes to the
+dashboard-data branch; the dashboard's graph 8, "What did it cost?", shows it. Only what the counts need goes there:
 date, guard and number. A refusal is the rule working, but many of one kind say the rule is read past
 or is in the way: the counts are there to tell which.
 
@@ -19,7 +19,6 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GUARDS = ("step-guard", "read-guard", "auditor-guard")
 
 
 def log_path(root=None):

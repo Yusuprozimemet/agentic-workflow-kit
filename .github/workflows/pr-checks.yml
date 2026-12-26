@@ -18,6 +18,7 @@ name: PR checks
 #    a change. Additions and pure renames within the frozen set pass, so a move stays
 #    possible; an edit, a delete or a move out of the set fails and names the file, and
 #    so does a drop in the project file's `test_count` (tooling/gates/invariants.py).
+#    A test or an assert removed from a test file is a warning there, never a failure (tooling/gates/lost-asserts.py).
 #
 # 4. Every service is wired: built in compose with a healthcheck that allows its start, and
 #    scraped by Prometheus on its management port (tooling/gates/service-wiring.py). Each extraction
@@ -57,6 +58,7 @@ jobs:
   body:
     name: Description uses the template
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check required sections are present
         env:
@@ -89,6 +91,7 @@ jobs:
   size:
     name: Diff stays reviewable
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,21 +147,37 @@ jobs:
   invariants:
     name: Frozen files stay unedited
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy  # the specs' holds are read with spec-drift.py's parser
 
       - name: Compare with the base
-        # The frozen patterns are the project file's (dashboard/config.json, `frozen`); none, it says so.
+        # The frozen patterns are the project file's (dashboard/config.json, `frozen`) and the
+        # Verify lists of the specs' holds in force; none, it says so.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 tooling/gates/invariants.py "$BASE_SHA" "$HEAD_SHA"
 
+      - name: Warn of a test or an assert removed
+        # A warning on the pull request, never a failure: a test deleted while another is added, or
+        # one that lost its asserts, passes the count above (the driver's #374 Q3).
+        if: success() || failure()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tooling/gates/lost-asserts.py "$BASE_SHA" "$HEAD_SHA"
+
   service-wiring:
     name: Every service is wired into compose and Prometheus
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -172,6 +191,7 @@ jobs:
   behaviour-index:
     name: "Replaces: lines name real earlier criteria"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -184,6 +204,7 @@ jobs:
   names:
     name: Branch, title, commits and Jira keys agree
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -205,6 +226,7 @@ jobs:
   seen-red:
     name: Track tests seen red
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -213,6 +235,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install requirements
+        # The tests import what the project's own test workflow installs; without it a new test
+        # errors on both sides instead of failing.
+        run: if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
       - name: Run each new criterion's test on the base and the head
         # The base is where the branch started, as the size check's three-dot diff counts from.
         env:
@@ -227,6 +253,7 @@ jobs:
   style:
     name: Style check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Check style
@@ -242,6 +269,7 @@ jobs:
   criteria-wording:
     name: Criteria keep their wording
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
