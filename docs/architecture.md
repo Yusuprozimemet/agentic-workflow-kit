@@ -28,9 +28,11 @@ flowchart TB
     subgraph Agents[".claude/agents/"]
         PA[plan-auditor]
         SA[spec-auditor]
+        TR[track-reviewer]
         IM[implementer]
         DR[defect-rater]
         EOP["three end-of-phase auditors"]
+        OPT["by hand only: instrument-auditor,<br/>brief-improver"]
     end
 
     subgraph Tools["tooling/ and dashboard/build/"]
@@ -40,24 +42,28 @@ flowchart TB
         RL[relabel.py]
         GD[auditor-guard.py]
         SD["spec-drift.py, token-usage.py"]
-        CHK["pr-names, invariants,<br/>criteria-wording, behaviour-index,<br/>check-links, service-wiring"]
+        CHK["pr-names, invariants,<br/>criteria-wording, behaviour-index,<br/>plan-links, case-count, code-size,<br/>check-links, service-wiring"]
     end
 
     subgraph GH["GitHub"]
-        PRC[pr-checks.yml]
+        PRC["pr-checks.yml, tests.yml,<br/>track-breaks.yml"]
         EVY[evidence.yml]
         DBY[dashboard.yml]
+        RCK[recheck.yml]
+        DATA[(dashboard-data branch)]
         PAGES[(GitHub Pages)]
     end
 
     M -- "start Day N / merged" --> MS
-    MS --> PA & SA & IM & DR & EOP
+    MS --> PA & SA & TR & IM & DR & EOP
     MS --> BRK & SR & RL
-    GD -. guards .- PA & SA & EOP
+    GD -. guards .- PA & SA & TR & EOP & OPT
     MS -- PR --> PRC --> CHK
     PRC -- "green or red" --> M
     M -- merge --> EVY --> EV
     M -- merge --> DBY --> SD --> PAGES
+    M -- merge --> RCK --> DATA --> SD
+    MS -- "session hooks: publish-counts.py" --> DATA
     PAGES -- "where we are" --> M
 ```
 
@@ -86,15 +92,15 @@ Where each part lives:
 ```mermaid
 flowchart LR
     ROOT((repository))
-    ROOT --> CL["CLAUDE.md<br/>working order, pitfalls"]
+    ROOT --> CL["CLAUDE.md<br/>principles, working order,<br/>pitfalls"]
     ROOT --> PL["plan.md<br/>phases, stopping points"]
     ROOT --> SP["specs/<br/>README.md, _template.md,<br/>_short-template.md,<br/>day-NN-*.md, changes/, breaks/"]
-    ROOT --> AG[".claude/<br/>agents/ (seven briefs),<br/>settings.json (hooks)"]
+    ROOT --> AG[".claude/<br/>agents/ (ten briefs),<br/>settings.json (hooks)"]
     ROOT --> SC["tooling/<br/>the tools and their tests,<br/>a folder for each kind"]
     ROOT --> DB["dashboard/<br/>build/, page/, tests/"]
     ROOT --> GHD[".github/<br/>workflows/, PR template"]
-    ROOT --> DOC["docs/<br/>workflow.md, architecture.md,<br/>lab-notebook.md"]
-    ROOT --> CFG["dashboard/config.json<br/>services, frozen, areas, test_count"]
+    ROOT --> DOC["docs/<br/>procedure.md, workflow.md,<br/>architecture.md, end-to-end.md,<br/>outside-review.md, lab-notebook.md"]
+    ROOT --> CFG["dashboard/config.json<br/>services, frozen, areas, test_count,<br/>counted_from, abilities, test_groups"]
 ```
 
 ## Roles and their limits
@@ -111,8 +117,10 @@ flowchart TB
     subgraph ReadOnly["Read-only, fresh context, own brief"]
         PA["plan-auditor<br/>plan, specs and code"]
         SA["spec-auditor<br/>one day's claims and checks"]
+        TR["track-reviewer<br/>one track: the brief, then the diff"]
         DR["defect-rater<br/>Read tool only, blind text"]
         E3["security-ops, agentic-engineering,<br/>architecture: after the last phase"]
+        BH["instrument-auditor, brief-improver:<br/>only when the maintainer asks"]
     end
     MX["Maintainer<br/>the only one who merges"]
     ReadOnly -- advice --> MS
@@ -130,7 +138,7 @@ sequenceDiagram
     participant G as auditor-guard.py
     participant Git as repository
 
-    Note over G: acts only for the five auditors with Bash
+    Note over G: acts only for the six auditors with Bash<br/>and the track-reviewer
     A->>H: Bash "git commit ..." or "gh pr create"
     H->>G: pre (PreToolUse)
     G-->>A: exit 2, blocked
@@ -139,7 +147,7 @@ sequenceDiagram
     G-->>A: exit 0, runs
     A->>H: finishes (SubagentStop)
     H->>G: stop
-    G->>Git: compare HEAD, refs, stash, status
+    G->>Git: compare HEAD, refs, stash, status, contents
     alt changed
         G-->>A: exit 2, sent back once
     else unchanged
@@ -219,22 +227,28 @@ A track, between two "merged":
 sequenceDiagram
     actor M as Maintainer
     participant S as Main session
+    participant R as track-reviewer
     participant I as implementer
     participant T as scripts
     participant CI as CI
 
     M->>S: merged
     S->>S: pull main, branch the track
+    S->>T: brief-check.py
+    S->>R: "brief": callers, fakes, expected counts
+    R-->>S: findings, the brief fixed first
     S->>I: brief: files, changes, tests, expected outputs
-    I-->>S: report and diff, no commit
+    I->>T: the tests first: seen-red.py -- test command
+    T-->>I: "seen red: ... on main → ..."
+    I-->>S: the code, a report and the diff, no commit
+    S->>R: "diff", with the PR body's draft
+    R-->>S: findings
     S->>S: review the diff, re-count its numbers
-    S->>T: seen-red.py -- test command
-    T-->>S: "seen red: ... on main → ..."
     S->>T: break.py --find ... --replace ... -- check
     T->>T: check passes before the break, then run it with the break
     T-->>S: "broken: what → what it reported"
-    S->>T: pr-names.py, diff --numstat, check-links.py
-    S->>CI: commit, push, open the PR
+    S->>T: commit, then pre-push.py --skip-tests
+    S->>CI: push, open the PR
     CI-->>M: green or red
     S-->>M: the PR, then stop
 ```
@@ -279,7 +293,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["implementer's diff"] --> B["main session reviews"]
+    A["implementer's diff"] --> B["track-reviewer, then the<br/>main session, read it"]
     B --> C{"a new test?"}
     C -- yes --> D["seen-red.py: the branch's tests<br/>on main's code, in a scratch worktree"]
     D --> D1{"failed there?"}
@@ -287,17 +301,18 @@ flowchart TD
     D1 -- yes --> E
     C -- "no, a hold" --> E["break.py: one exact replacement,<br/>no shell, bytes put back"]
     E --> F["check passes before the break;<br/>copy its broken: line"]
-    F --> G["delete old reports, run the checks,<br/>read the reports, not exit codes"]
-    G --> H["pr-names.py, under 400 lines,<br/>check-links.py, re-read the counts"]
+    F --> G["delete old reports, run the related tests,<br/>read the reports, not exit codes"]
+    G --> H["commit; pre-push.py --skip-tests:<br/>names, 400 lines, links, code size, style;<br/>re-read the counts"]
     H --> I{"a frozen file needs an edit,<br/>or a criterion cannot be met?"}
     I -- yes --> STOP(["stop and ask, record it"])
-    I -- no --> J["commit, PR, wait for 'merged'"]
+    I -- no --> J["PR, wait for 'merged'"]
 ```
 
 ## CI
 
-On every pull request, `pr-checks.yml` runs the scripts; `spec-drift-tests.yml` tests the
-dashboard script when it changes.
+On every pull request, `pr-checks.yml` runs the scripts, `tests.yml` the project's tests and the
+dashboard's, and `track-breaks.yml` a track's breaks; `spec-drift-tests.yml` runs the tools' own
+tests when they change, and `evidence.yml` rehearses a close's replay.
 
 ```mermaid
 flowchart LR
@@ -309,14 +324,24 @@ flowchart LR
     PR --> J6["Branch, title, commits and keys agree<br/>pr-names.py"]
     PR --> J7["Track tests seen red<br/>track-red.py"]
     PR --> J8["Criteria keep their wording<br/>criteria-wording.py"]
-    J1 & J2 & J3 & J4 & J5 & J6 & J7 & J8 --> RESULTS["CI results"]
+    PR --> J9["Plan links quote the plan's words<br/>plan-links.py"]
+    PR --> J10["A changed brief shows its case count<br/>case-count.py"]
+    PR --> J11["Links in the Markdown touched<br/>check-links.py"]
+    PR --> J12["Code size stays within limits<br/>code-size.py"]
+    PR --> J13["Style check<br/>STYLE_CHECK_COMMAND"]
+    PR --> J14["Tests<br/>tests.yml"]
+    PR --> J15["A track's breaks replay<br/>track-breaks.py"]
+    PR --> J16["A closed day's evidence replays<br/>close-evidence.py --rehearse"]
+    PR --> J17["Dashboard metric tests gate<br/>spec-drift-tests.yml"]
+    J1 & J2 & J3 & J4 & J5 & J6 & J7 & J8 & J9 & J10 & J11 & J12 & J13 & J14 & J15 & J16 & J17 --> RESULTS["CI results"]
     RESULTS --> BP{"checks required by<br/>branch protection"}
     BP -- green --> MERGE["the maintainer may merge"]
 ```
 
 Branch protection must be configured separately; not every CI job shown is required by the
 starter configuration. `Track tests seen red` also needs `TRACK_RED_RUNNER` set to the project's runner: unset,
-it fails every track that owns a `new` criterion. The project must add and require its own test workflow; see the
+it fails every track that owns a `new` criterion. The project puts its test command in `tests.yml` and
+requires "Tests"; see the
 [setup instructions](../README.md#starting-a-project-from-it).
 
 ## The close
@@ -329,14 +354,16 @@ sequenceDiagram
     participant PR as Closing PR
 
     S->>S: tick criteria, write Notes, lab notebook
-    S->>S: token-usage.py, commit token-usage.json
-    S->>R: blind specs/day-NN-*.md --out dir
+    S->>S: close-views.py: the Defects section, from the Notes
+    Note over S,DR: at a phase's last close only
+    S->>R: blind, the phase's day specs, --out dir
     R-->>S: blind.md, tags stripped
     S->>DR: blind.md
     DR-->>S: labels.json
     S->>R: compare dir
     R-->>S: each disagreement
     S->>PR: a decision on each disagreement
+    Note over S,PR: every close
     S->>PR: specs/breaks/day-NN.json
 ```
 
@@ -348,7 +375,7 @@ block on starting work:
 flowchart TD
     MG([closing PR merged]) --> EVY["evidence.yml<br/>close-evidence.py"]
     MG --> DBY["dashboard.yml"]
-    EVY --> E1["the named tests exist under tests/"]
+    EVY --> E1["the named tests exist"]
     EVY --> E2["the Verify lines run and print<br/>what their comments say"]
     EVY --> E3["each recorded break, replayed,<br/>makes its check fail"]
     E1 & E2 & E3 --> RES{result}
@@ -369,22 +396,24 @@ flowchart LR
         GHAPI["PRs and their<br/>broken: and seen red: lines"]
         SPECS["specs: criteria,<br/>Defect and Hand-off lines"]
         CFG[dashboard/config.json]
-        TOK[token-usage.json]
+        TOK["dashboard-data branch:<br/>the counts, the re-check rows"]
         EVJ[evidence-checks.json]
     end
     SDP[spec-drift.py]
     GL & GHAPI & SPECS & CFG & TOK & EVJ --> SDP
     SDP --> PAGE["dashboard/page/"]
-    subgraph Panels
-        P1["Where we are"]
-        P2["Spec-code name gap,<br/>merge by merge"]
-        P3["Where the work went,<br/>pull requests per day"]
-        P4["Where the corrections landed,<br/>second-reader agreement"]
-        P5["Tokens spent,<br/>who spent them"]
-        P6["Evidence behind the ticks,<br/>evidence replayed"]
-        P7["Hand-offs to days not yet run"]
+    subgraph Page["What the page asks"]
+        P1["Where is it going?"]
+        P2["What happens inside a Day?"]
+        P3["What can it do,<br/>and can it be trusted?"]
+        P4["Can it be left alone?<br/>(where a driver runs it)"]
+        P5["What does it take?"]
+        P6["Is it on the plan's yardsticks?"]
+        P7["Do the specs follow the plan?"]
+        P8["Where did the work<br/>and the time go?"]
+        P9["Where does each file belong?"]
     end
-    PAGE --> P1 & P2 & P3 & P4 & P5 & P6 & P7
+    PAGE --> P1 & P2 & P3 & P4 & P5 & P6 & P7 & P8 & P9
 ```
 
 ## One session per step

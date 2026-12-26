@@ -5,10 +5,12 @@ that measures it. It holds the agent briefs (`.claude/agents/`), the spec rules
 (`specs/README.md`), the pull request template and CI (`.github/`), the dashboard
 (`dashboard/build/spec-drift.py`, `dashboard/page/`), and the tools and their tests (`tooling/`,
 `dashboard/tests/`).
-[CLAUDE.md](CLAUDE.md) gives the working order, [plan.md](plan.md) the goal,
-[docs/workflow.md](docs/workflow.md) draws it, and [docs/architecture.md](docs/architecture.md)
-draws the parts underneath: agents, scripts, CI, a day's PRs, a criterion's life, the close and
-the dashboard.
+[CLAUDE.md](CLAUDE.md) gives five principles and the working order,
+[docs/procedure.md](docs/procedure.md) the detail of each step, and [plan.md](plan.md) the goal.
+[docs/workflow.md](docs/workflow.md) draws the work,
+[docs/architecture.md](docs/architecture.md) the parts underneath (agents, scripts, CI, a day's PRs,
+a criterion's life, the close and the dashboard), and [docs/end-to-end.md](docs/end-to-end.md) both
+as one system, from a line of the plan to the page.
 
 ## What it does
 
@@ -27,9 +29,10 @@ says what a day must make true; the kit's question is whether each claim of "don
   before starting the next day and stops for a failed, stale or missing replay; CI cannot block
   the merge it replays.
 - **Separate agents with fresh contexts.** A plan-auditor and a spec-auditor read the specs
-  against the code before any work, an implementer on a smaller model writes the code, a
-  defect-rater relabels the day's defects blind (`tooling/close/relabel.py`), and three end-of-phase
-  auditors judge the whole. Auditors only read: a hook blocks their writing git and `gh`
+  against the code before any work, a track-reviewer reads each brief and each diff, an implementer
+  writes the code from the brief, a defect-rater relabels a phase's defects blind at its last close
+  (`tooling/close/relabel.py`), and three end-of-phase auditors judge the whole. An instrument-auditor
+  recounts the dashboard, only when asked. Auditors only read: a hook blocks their writing git and `gh`
   commands (`tooling/guards/auditor-guard.py`), but reads commands rather than what programs do and is
   not a sandbox. The main session reviews, breaks, commits and writes the
   PR; the maintainer merges.
@@ -42,7 +45,8 @@ says what a day must make true; the kit's question is whether each claim of "don
 
 It comes from a 43-day split of a monolith into services (its record is under `kit/`): 475 defect
 entries, 455 of them in the agent's own specs, drafts and tooling. It was then piloted for five
-days on a small Python CLI. What that evidence does and does not show is in
+days on a small Python CLI, and a third project ran 25 Days on it and changed it: its tooling and
+dashboard are the kit's now ([kit/CHANGES.md](kit/CHANGES.md), item 142). What that evidence does and does not show is in
 [kit/ASSESSMENT.md](kit/ASSESSMENT.md): a case study, not a comparison with a simpler workflow.
 
 ## Starting a project from it
@@ -51,22 +55,36 @@ days on a small Python CLI. What that evidence does and does not show is in
    `mkdir ../<project> && git archive HEAD | tar -x -C ../<project>` (copying the folder carries
    the kit's `.git`). There, delete `kit/` (`rm -r kit`) and start the history on `main`:
    `git init -b main`. The dashboard reads the branch `main` by name and stops without it.
-2. Fill every `<!-- PROJECT: … -->`: `git grep -n "PROJECT:"` lists them (`CLAUDE.md`, the
-   agents, `specs/README.md`, the PR template, `docs/workflow.md`, `dashboard/build/spec-drift.py`, `evidence.yml`, `tooling/tests/close/test_evidence_workflow.py`). Fill
-   `plan.md`'s `<name>` and `<NN>`, and `dashboard/config.json`: every field is empty until the
-   project has what it names (services, moved paths, an infra workflow, PR areas, frozen files,
-   code under `tests/`).
-   `test_count` is absent: added as `{"files": "<path regex>", "test": "<line regex>"}`, "Frozen
-   files stay unedited" also fails a PR whose count of matching lines falls (`tooling/gates/invariants.py`).
-3. Add a workflow that runs the project's own tests: the kit's CI checks the workflow, not the
-   code. Require it with the others below. pytest exits 5 when it collects no test, so a pytest
-   workflow fails every PR until the first test lands, and the PRs before it need an admin
-   merge: land one test with the workflow. The Evidence replay re-runs the days' checks and
-   breaks after each close, so it needs what they need: put the install command that workflow
-   uses (`python -m pip install -r doc/requirements.txt`, say, for a docs build) in the
-   `PROJECT:` step of `.github/workflows/evidence.yml`. By default it installs
-   `requirements.txt` when there is one; a changed step changes the install tests in
+2. Fill every `<!-- PROJECT: … -->` and `# PROJECT:`: `git grep -n "PROJECT:"` lists them (`CLAUDE.md`,
+   `AGENTS.md`, the agents, `docs/procedure.md`, `docs/workflow.md`, `specs/README.md`, the PR
+   template, `dashboard/build/pipeline/sources/spec_drift_common.py`, `tests.yml`, `evidence.yml`
+   and the three other workflows that replay checks (`dashboard.yml`, `recheck.yml`, `track-breaks.yml`), `tooling/gates/pre-push.py`,
+   `tooling/tests/close/test_evidence_workflow.py`). Fill `plan.md`'s `<name>` and `<NN>`, and
+   `dashboard/config.json`: a field is empty until the project has what it names (services, moved
+   paths, an infra workflow, PR areas, frozen files, code under `tests/`). Three are the dashboard's:
+   - `abilities`: what the product can do, each `{"key", "name", "role"}` and, optionally,
+     `run_use`. A pull request's `Ability:` line names one of the keys; with `[]` it says "none".
+   - `test_groups`: the project's own tests, each
+     `["<key>", "<path regex>", "<name>", "<when it runs>"]`; left out, `tests/` is the one group.
+   - `counted_from`: the Day a count starts at (`rehearsal`, `pr_checks`, `track_reviewer`,
+     `catchable`, `defect_step`, `plan_lines`; `pr_times` takes a pull request's number), for a
+     project that took a rule up later. Left out, each starts at 1.
+
+   `test_count` is on: "Frozen files stay unedited" also fails a PR whose count of matching lines
+   falls (`tooling/gates/invariants.py`). It counts Python's `def test_` lines; for another language
+   change its two patterns, `files` and `test`.
+3. Put the project's own tests in `.github/workflows/tests.yml`, in the job "Project tests, shard 1":
+   its setup and its test command. The job passes while `specs/` has no Day and fails once it has
+   one, until the command is there. Put the same command in `PROJECT_TESTS` in
+   `tooling/gates/pre-push.py`. pytest exits 5 when it collects no test, so land one test with it.
+   The Evidence replay re-runs the days' checks and breaks after each close, so it needs what they
+   need: put the install command the tests use (`python -m pip install -r doc/requirements.txt`,
+   say, for a docs build) in the `PROJECT:` step of `.github/workflows/evidence.yml`. By default it
+   installs `requirements.txt` when there is one; a changed step changes the install tests in
    `tooling/tests/close/test_evidence_workflow.py` too, which fail on `main` otherwise.
+   If the project brings code files over 400 lines, or functions over 60, start the size list from
+   it: delete `tooling/gates/code-size.json`, commit, run `python tooling/gates/code-size.py --update`
+   and commit the list it writes. From then on the list only shrinks.
 4. Write each day's spec from [specs/_template.md](specs/_template.md), as
    `specs/day-NN-<slug>.md`. At a stop (**Stop and evaluate.** in `plan.md`'s list) the next
    step waits until `plan.md` has a `## Course correction after Phase N` section, N the stop
@@ -94,8 +112,8 @@ Control activation in a copied kit (CI checks must also be required in branch pr
 
 - **Track tests seen red:** applies to track and short-spec PRs that own `new` criteria; it
   fails them until the repository variable `TRACK_RED_RUNNER` is configured.
-- **Frozen files:** active only once `dashboard/config.json` has `frozen` patterns (empty by
-  default); optional `test_count` configures the additional count check.
+- **Frozen files:** active by default through `test_count` and the paths a `hold` in force freezes;
+  `frozen` patterns in `dashboard/config.json` add the project's own (empty by default).
 - **Evidence replay:** active by default after the closing merge, in `evidence.yml`, using
   `tooling/close/evidence.py` with the break manifest and `--json` report. The next session checks its
   post-merge result before advancing; see [closing instructions](specs/README.md#evidence-at-the-close).
@@ -115,8 +133,13 @@ Control activation in a copied kit (CI checks must also be required in branch pr
   warning, without checking approval.
 - **Criteria keep their wording:** active by default in PR CI; criterion wording, tags and
   IDs must match the merge base except on `day-NN/spec-<slug>` spec-change branches.
-- **Project behavior tests:** active only once the project adds its own test workflow and
-  requires that check in branch protection.
+- **Project behavior tests:** `tests.yml` passes with none until the first Day spec, then fails until
+  the project's command is in it; require the check "Tests" in branch protection.
+- **Code size and links:** active by default in PR CI; the size list is
+  `tooling/gates/code-size.json`, and every Markdown file a PR touches has all its links checked.
+- **A changed brief's case count:** passes until `specs/agent-cases/` holds cases for that agent.
+- **Settings check:** `.github/workflows/setup-check.yml` runs `setup-check.py` each Monday. It needs
+  the secret `SETUP_CHECK_TOKEN` and fails without it.
 
 A green "not configured" check is not proof that project behavior was checked.
 The post-merge evidence gate, the auditor guard's limits, the `Oversized:` override and the wait for "merged" are procedural and hold only while the maintainer and sessions follow `CLAUDE.md`.
@@ -129,11 +152,14 @@ the CI checks gate its PRs, and every agent's work reaches `main` only through o
 
 | Agent | Tools | Hooks that act on it | What checks its work |
 |---|---|---|---|
-| main session | all | `step-guard.py` (after "merged": no subagent, repository edit, branch, commit, push or PR until a new session); `read-guard.py`; `cap-output.py`; `session-size.py` (warns at 150k tokens of context, refuses nothing) | every CI check on its PRs; the maintainer's merge; the evidence replay after a close |
-| implementer | Read, Edit, Write, Grep, Glob, Bash | `read-guard.py`; `cap-output.py` | the main session's diff review, full checks and breaks (`break.py`); then the PR's CI, "Track tests seen red" and the project's tests among them |
+| main session | all | `step-guard.py` (after "merged": no subagent, repository edit, branch, commit, push or PR until a new session); `read-guard.py`; `cap-output.py`; `file-size.py` (names a file over its size limit); `session-size.py` (warns at 150k tokens of context, refuses nothing) | every CI check on its PRs; the maintainer's merge; the evidence replay after a close |
+| implementer | Read, Edit, Write, Grep, Glob, Bash | `read-guard.py`; `cap-output.py`; `file-size.py` | the track-reviewer's read and the main session's diff review, full checks and breaks (`break.py`); then the PR's CI, "Track tests seen red" and the project's tests among them |
 | plan-auditor, spec-auditor | Read, Grep, Glob, Bash | `auditor-guard.py` (writing git and `gh` commands refused; repository compared at its stop); `read-guard.py`; `cap-output.py` | the maintainer, who decides what becomes a PR |
+| track-reviewer | Read, Grep, Glob, Bash | as the plan-auditor | the main session, which takes or leaves each finding; what it takes is counted apart (`found: track-reviewer`) |
 | security-ops-, agentic-engineering-, architecture-auditor | Read, Grep, Glob, Bash | as the plan-auditor | the maintainer; the three reports are read side by side |
-| defect-rater | Read | `read-guard.py` | `relabel.py compare` against the day's tags, in the closing PR |
+| defect-rater | Read | `read-guard.py` | `relabel.py compare` against the tags of the phase's Days, in its last closing PR |
+| instrument-auditor, only when asked for by name | Read, Grep, Glob, Bash | as the plan-auditor | the maintainer |
+| brief-improver, started only by `improve-loop.py` | Read, Grep, Glob | `read-guard.py` | the script, which counts its draft on the agent's cases; the maintainer |
 
 `step-guard.py` is listed for the main session alone because it refuses starting a subagent
 while its marker is set, so no new subagent works under it. `auditor-guard.py` reads the command, not what a program does
@@ -155,7 +181,7 @@ On GitHub, in this order:
   "Criteria keep their wording", "A closed day's evidence replays", "Track tests seen red",
   "A track's breaks replay", "Plan links quote the plan's words", "A changed brief shows its case
   count", "Replaces: lines name real earlier criteria", "Style check", "Links in the Markdown
-  touched", "Code size stays within limits", and the project's tests. The settings page offers only checks
+  touched", "Code size stays within limits", and the project's tests ("Tests"). The settings page offers only checks
   that have already run; the API takes any name. Write the rule to a file (a bash heredoc fails
   in PowerShell):
 
@@ -175,9 +201,9 @@ On GitHub, in this order:
   required checks run only on pull requests, so a change still reaches `main` through one.
 - "Every service is wired into compose and Prometheus" checks nothing until `services/` exists,
   and passes. A project with no services leaves it out of the required checks, or deletes the job.
-- The kit has no workflow for the project's own tests: each project adds one (for example
-  `.github/workflows/tests.yml`) before Day 1 and requires its check by name, as above. The
-  kit's workflows test only its own tools.
+- Add the repository secret `SETUP_CHECK_TOKEN`, a fine-grained token on this repository with
+  "Administration: read", "Variables: read" and "Pages: read": the weekly settings check reads branch
+  protection with it, which the workflow's own token cannot.
 - "Track tests seen red" reports on every pull request; set `TRACK_RED_RUNNER` (item 6
   above) and require it by name too.
 - Then run `python tooling/start/setup-check.py`: one line per item, `ok` or `FAIL`, for no one
@@ -188,7 +214,9 @@ On GitHub, in this order:
   `--kit`: the kit keeps its placeholders on purpose, and they become one `ok` line.
 
 Locally: Python with `numpy` (and `pyyaml` for `tooling/tests/gates/test_service_wiring.py`), `node` for the
-page tests, and `gh`, logged in.
+page tests, and `gh`, logged in; Playwright and Edge for the instrument-auditor alone. Before a
+push, `python tooling/gates/pre-push.py --skip-tests` runs CI's checks here, one line each
+([docs/procedure.md](docs/procedure.md#before-pushing)).
 
 ## A session's prompt
 
@@ -204,11 +232,11 @@ Day NN track A: <what>, on `day-NN/track-a-<slug>` from fresh main. Under 400 li
 Notes: <memory file> (read in parts with grep, not whole).
 Baseline (check all in ONE shell command, print one line per item; if anything differs, stop):
 - main at <sha>, clean tree
-- <the test command>: <N> OK
-Token rules: batch independent calls in one reply; pre-push checks as one command; test and CI
+- main's CI runs passed, "Tests" with <N> tests
+Token rules: batch independent calls in one reply; `pre-push.py --skip-tests` in the background; test and CI
 output filtered to counts and failures; `gh pr checks <n> --watch > <scratch>/checks.txt`, then
 print only the final `gh pr checks <n>`. Report each check, then stop. Don't merge: I merge.
-When I say "merged" (I'll /compact first): pull main, run the tests, report the counts and the
+When I say "merged" (I'll /compact first): pull main, check its CI runs, report them and the
 next step, give the next session's prompt in this shape, and stop.
 ```
 
@@ -223,7 +251,7 @@ for this repository only:
 - [kit/v2-manifest.md](kit/v2-manifest.md): each file's treatment when the pilot's tooling came
   back into the kit.
 - [kit/v3-manifest.md](kit/v3-manifest.md): each file's treatment as the driver's tooling and
-  dashboard come back into the kit, with the pull request that brings it (CHANGES item 142).
+  dashboard came back into the kit, with the pull request that brings it (CHANGES item 142).
 - [kit/ASSESSMENT.md](kit/ASSESSMENT.md): what the kit's evidence establishes, what it does not,
   and the next steps; the whole-workflow comparison is deferred for token cost (CHANGES item 91).
 - [kit/replay/](kit/replay/README.md): a frozen replay set of 16 cases for the spec-auditor,

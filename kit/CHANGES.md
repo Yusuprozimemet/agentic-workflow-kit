@@ -2993,3 +2993,59 @@ CI's checks before a push.
   `TRACK_RED_RUNNER`, unset before too. The weekly run fails until the secret is there. From the merge
   on, `publish-counts.py` finds `pr-times.py` and times this repository's last 50 pull requests. The
   page's gate list does not show links, code size or the case count.
+
+### 149. The documents: principles, procedure, the drawings and the instrument-auditor, from the driver
+
+Pull request 8 of item 142's order, the last. The tools of items 143 to 148 are now named where a
+session reads them. No script, test or workflow changes.
+
+- **`CLAUDE.md`** opens with the driver's five principles and keeps the working order; the detail of
+  each step is in the new `docs/procedure.md`, read when the step comes up. It now names the
+  track-reviewer and `brief-check.py`, the spec-auditor's recheck, the relabel at a phase's last close
+  only, `phase-table.py` and the outside review at step 6, agents with cases, a light area PR, what
+  may open while a Day is open, and `pre-push.py --skip-tests` with the size limits. The merge gate is
+  stated as decision 5 has it. The kit's placeholders are back.
+- **One rule changes for a copied project:** no pull request takes a full local test run. The related
+  tests run here and the whole suite in CI, as in the driver.
+- **Whose numbers they are.** `CLAUDE.md` and `docs/procedure.md` say once, at the top, that IDs, pull
+  request numbers and counts are the driver's where no project is named. The driver's agent counts
+  (30 of 44, 14 of 21) stay as its evidence; the kit ships no cases, so here the agents are unmeasured.
+- **Left out of `docs/procedure.md`:** the driver's test runner, its rule tests, its merge reviewer and
+  the audit swarm it tried and removed.
+- **`docs/workflow.md`, `docs/architecture.md`, `docs/end-to-end.md`.** The first is the driver's with
+  the placeholders back, no model named for the implementer, and the test-only fix on the area rung.
+  The second is the kit's, brought up to date. The third is new here, without the driver, its reviewer
+  and its parked issues; it named `dashboard.js` and `dashboard.css`, which the page no longer has.
+- **`README.md`:** where the project's tests go (`tests.yml` and `PROJECT_TESTS`), the fields `abilities`,
+  `test_groups` and `counted_from`, how a project with large files starts `code-size.json`,
+  `SETUP_CHECK_TOKEN`, `pre-push.py`, and three more agents in the table of controls. It said
+  `test_count` is absent; the kit has shipped it since the dashboard came in. The session prompt no
+  longer asks for a full test run.
+- **`specs/README.md`:** one sentence. The rehearsal before a closing PR is the text-only one; the whole
+  replay is CI's.
+- **`instrument-auditor.md`** is new. The page's address is a placeholder and an argument of its script.
+- **Its script did not run on this page.** The page, as the driver has it at the tag too, draws every graph
+  anew, some with the old graph folded under it and three (3 to 5, 8 and 9) without. The script waited for a button inside a closed fold, stopped,
+  and wrote no `views.txt`; it also looked for `#where`, now `#whr`, and pictured none of the new
+  drawings. It now opens the folds around a view and pictures each section as drawn, and the table of
+  views names what is there.
+- **`SOURCE.md`** has a section for v3 and says which six copied files item 145 removed.
+- **Checked.** The suites give the baseline's counts: `dashboard/tests/` 748 tests, 1 skipped; the 50 test
+  files under `tooling/` 777, 6 skipped. `starter-check.py` passes its 5 steps. The links of every Markdown file touched
+  resolve. All 21 diagrams of the three drawings were drawn by Mermaid 11 without an error. The
+  auditor's script ran on the example page: 60 views, and the one it did not
+  find is a fold the page hides while it is empty.
+- `broken: none → documents and an agent's brief only: no check is added or changed`
+- **Not checked.** The instrument-auditor itself was not started, only its script, and on example data.
+  Nothing in CI runs that script, so a change to the page can break it again unseen.
+- **Found by the track-reviewer,** nine, all fixed here: two rules that disagreed with another document
+  (the rehearsal, the session prompt's full test run), a false line on when "Frozen files" is active,
+  the diagrams of a track without the track-reviewer, a placeholder and two small rules lost in the
+  move, and two wrong statements in this item.
+- **Mistakes of mine.** One tooling test failed in the parallel run, two test files meeting on
+  `break.py`'s lock in one checkout; it passes alone. The first try at the example page used a clone with the kit's whole history,
+  and was stopped after several minutes; a copy with one commit builds in seconds.
+- **Manifest rows corrected,** 5, in their words only: still 166 as is and 91 with changes. With this,
+  every row marked for the kit has arrived.
+- **Open, for the maintainer.** The tag `kit-v3` waits for their word after the merge. The settings and the
+  secret of item 148 are still to be made.
