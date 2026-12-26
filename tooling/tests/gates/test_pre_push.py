@@ -249,9 +249,11 @@ class PrePushTest(unittest.TestCase):
         self.assertIn(["tooling/gates/code-size.py", "--base", "HEAD"], commands)
 
     # A step behind hashFiles() for a file that is gone passes on every pull request and checks
-    # nothing (#374 T8).
+    # nothing (#374 T8). Only a project started from the kit, which has deleted kit/, may lack a kit/
+    # script, and only behind that condition: without it the step fails there.
     def test_every_script_a_workflow_runs_is_there(self):
         root = os.path.join(HERE, "..")
+        in_kit = os.path.isfile(os.path.join(root, "kit", "SOURCE.md"))
         missing = sorted(
             f"{flow}: {path}"
             for flow, _, jobs in workflows()
@@ -259,6 +261,7 @@ class PrePushTest(unittest.TestCase):
             for step in job.get("steps", [])
             for path in re.findall(r"python3? +([\w./-]+\.py)\b", step.get("run", ""))
             if not os.path.isfile(os.path.join(root, path))
+            and (in_kit or not path.startswith("kit/") or f"hashFiles('{path}') != ''" not in str(step.get("if", "")))
         )
         self.assertFalse(missing, "scripts a workflow runs that are not in the repository")
 

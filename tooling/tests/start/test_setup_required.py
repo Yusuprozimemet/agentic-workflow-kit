@@ -90,6 +90,8 @@ class RequiredChecksTest(unittest.TestCase):
         if wrong:
             self.fail("misread: " + "; ".join(wrong))
 
+    # A project started from the kit has deleted kit/ and writes its own README.
+    @unittest.skipUnless((ROOT / "kit" / "SOURCE.md").is_file(), "kit/ removed: the README is the project's")
     def test_the_kit_rule_lets_no_one_bypass(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")
         rule = re.search(r"```json\s*\n\s*(\{\"required_status_checks\".*?)```", text, re.DOTALL)

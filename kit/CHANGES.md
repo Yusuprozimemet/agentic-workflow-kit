@@ -3049,3 +3049,18 @@ session reads them. No script, test or workflow changes.
   every row marked for the kit has arrived.
 - **Open, for the maintainer.** The tag `kit-v3` waits for their word after the merge. The settings and the
   secret of item 148 are still to be made.
+
+### 150. Three tests that failed in a copy, found by the dry run of the woordjes copy
+
+A project started from the kit deletes `kit/` and writes its own README. Three tests read one or the
+other and failed there, which turned the copy's required "Dashboard metric tests gate" red.
+
+- **The README's rule for `main`** (`test_the_readme_rule_requires_the_same_checks` in
+  `test_setup_check.py`, `test_the_kit_rule_lets_no_one_bypass` in `test_setup_required.py`): skipped
+  when `kit/SOURCE.md` is absent. In the kit both run as before. The sign is a tracked file, not the
+  folder: an ignored `__pycache__` can keep `kit/` in place after its files are deleted.
+- **`test_every_script_a_workflow_runs_is_there`** (`test_pre_push.py`): without that file, a
+  script under `kit/` may be missing, but only when its step's `if:` asks
+  `hashFiles('<that script>') != ''`. In the kit a missing script still fails the test.
+- **Not covered.** Were `kit/SOURCE.md` removed or renamed in the kit itself, all three would go quiet there. CI does not run the tooling tests in a copy: `starter-check.py` builds one and does not
+  start them, so the next test that leans on `kit/` or the kit's README is again found by hand.
