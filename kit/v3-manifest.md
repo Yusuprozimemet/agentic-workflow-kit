@@ -22,11 +22,11 @@ what its tests need to pass and gets the rest of its edits in 5.
 
 | Part | Files | As is | With changes | Stays |
 |---|---|---|---|---|
-| agents, CI, docs, spec rules | 57 | 7 | 20 | 30 |
+| agents, CI, docs, spec rules | 57 | 5 | 22 | 30 |
 | dashboard/ build, tests, top level | 93 | 60 | 33 | 0 |
 | dashboard/page/ | 50 | 37 | 10 | 3 |
-| tooling/ | 95 | 67 | 23 | 5 |
-| all | 295 | 171 | 86 | 38 |
+| tooling/ | 95 | 66 | 24 | 5 |
+| all | 295 | 168 | 89 | 38 |
 
 How it was made, and what it rests on:
 
@@ -58,13 +58,13 @@ Not in the table:
 | `.claude/agents/agentic-engineering-auditor.md` | `.claude/agents/agentic-engineering-auditor.md` | with changes | 2, 4, 8 | placeholders back at :3, :18, :24; "on a smaller model" restored (:29); in PR 4 the counts it reads are on the `dashboard-data` branch (:35) |
 | `.claude/agents/architecture-auditor.md` | `.claude/agents/architecture-auditor.md` | with changes | 2, 8 | placeholders back at :3, :18, :28-30 |
 | `.claude/agents/brief-improver.md` | none | as is | 6 | new; drafts one change to an agent's brief, started by `improve-loop.py` |
-| `.claude/agents/defect-rater.md` | `.claude/agents/defect-rater.md` | as is | - | identical: nothing to bring |
-| `.claude/agents/implementer.md` | `.claude/agents/implementer.md` | with changes | 6 | general: replayable tests, tests first with `seen-red.py --expect` (:30-51); placeholders back at :5, :27-28, :55, :61, :74 |
+| `.claude/agents/defect-rater.md` | `.claude/agents/defect-rater.md` | with changes | 6 | the kit's own, not the driver's, which differs only in the old `scripts/` path: it runs at a phase's last close, and its file has lost `at:` and `catchable:` too |
+| `.claude/agents/implementer.md` | `.claude/agents/implementer.md` | with changes | 6 | general: replayable tests, tests first with `seen-red.py --expect` (:30-51); placeholders back at :5 (the kit keeps its own model), :27-28, :55, :61, :74; `driver/tests/` out at :44 |
 | `.claude/agents/instrument-auditor.md` | none | with changes | 8 | new; recounts the live page's figures; the driver's URLs (:33, :108, :354) come out; needs Playwright and Edge |
 | `.claude/agents/plan-auditor.md` | `.claude/agents/plan-auditor.md` | as is | 2 | paths only |
 | `.claude/agents/security-ops-auditor.md` | `.claude/agents/security-ops-auditor.md` | with changes | 2, 8 | placeholders back at :3, :18, :27, :30-32, :41, :43 |
-| `.claude/agents/spec-auditor.md` | `.claude/agents/spec-auditor.md` | with changes | 6 | general: the recheck (:20-25), checks 8 to 14 (:70-164), report sections (:192-204); placeholders back at :30-31, :64; the driver's own at :144, :162 |
-| `.claude/agents/track-reviewer.md` | none | with changes | 6 | new; reads a track's brief and its diff from a fresh context; the driver's own reviewer (:12-15) and `ContractTest` (:57) come out |
+| `.claude/agents/spec-auditor.md` | `.claude/agents/spec-auditor.md` | with changes | 6 | general: the recheck (:20-25), checks 8 to 14 (:70-164), report sections (:192-204); placeholders back at :30-31, :64, :144; the driver's Days at :126, :137, :162; one paragraph says the note numbers are the driver's |
+| `.claude/agents/track-reviewer.md` | none | with changes | 6 | new; reads a track's brief and its diff from a fresh context; the driver's own reviewer (:12-15) and `ContractTest` (:57) come out; one paragraph says the note numbers are the driver's |
 | `.claude/settings.json` | `.claude/settings.json` | as is | 2, 3, 4, 7 | in steps: paths, then four more hooks (session size, publishing counts at a session's start and end, file size), each with its script |
 | `.github/pull_request_template.md` | `.github/pull_request_template.md` | with changes | 5 | general: user story, evidence, where to look, defects, a self-check in five groups; the ability list (:14) and Contract impact (:74-77) are placeholders; it names `pre-push.py`, `brief-check.py`, the track-reviewer, `agent-cases.py` and `close-views.py`, which arrive in 6 and 7 |
 | `.github/workflows/README.md` | `.github/workflows/README.md` | as is | - | identical: nothing to bring |
@@ -226,14 +226,14 @@ Not in the table:
 | `docs/in-pictures.md` | none | stays | - | the finished driver, in pictures |
 | `docs/kit.md` | none | stays | - | the kit's README as at `393dda6`; its ten general edits are ported into `README.md` by hand (PR 8) |
 | `docs/lab-notebook.md` | `docs/lab-notebook.md` | stays | - | the driver's record; the kit keeps its skeleton |
-| `docs/outside-review.md` | none | as is | 6 | new; once a phase, three merged PRs for an outside model |
+| `docs/outside-review.md` | none | with changes | 6 | new; once a phase, three merged PRs for an outside model; the driver's merge reviewer, its case counts and CLAUDE.md's "Five principles" (:5-7) are said to be the driver's or come out |
 | `docs/procedure.md` | none | with changes | 8 | new; the step detail CLAUDE.md points to; the driver's commands, URL and Days come out (:24-25, :68-72, :102-103, :141-162, :251, :262-263, :279-286, :294-295) |
 | docs/trial/* (22 files) | none | stays | - | records of the driver's runs on bearing |
 | `docs/workflow.md` | `docs/workflow.md` | with changes | 8 | general: the track-reviewer, recheck, outside review, `dashboard-data`; placeholders back at :17, :95, :110 |
 | `specs/README.md` | `specs/README.md` | with changes | 3 to 6 | in steps: three new sections and about fifteen rules, each with its tool; placeholders back at :224, :233, :509-532; the Day thresholds reworded |
 | `tooling/README.md` | none | with changes | 7 | the index of the tools; the rows for files that stay come out, and the driver's PR and hold references (:3-16) |
-| `tooling/agents/agent-cases.py` | none | with changes | 6 | new; counts an agent on known cases; the imports of `driver.review` and `driver.settings` (:58-59) load only where a driver is, with the driver-reviewer kind |
-| `tooling/agents/improve-loop.py` | none | with changes | 6 | new; drafts a brief change from an agent's misses; the docstring example (:4) names the driver's reviewer |
+| `tooling/agents/agent-cases.py` | none | with changes | 6 | new; counts an agent on known cases; the imports of `driver.review` and `driver.settings` (:58-59) load only for a `"kind": "review"` case set; an agent with no case file, or no case in it, starts nothing and exits 1 |
+| `tooling/agents/improve-loop.py` | none | with changes | 6 | new; drafts a brief change from an agent's misses; the docstring example (:4) named the driver's reviewer; stops on an agent with no known cases before it clears the last run |
 | `tooling/breaks/break-lines.py` | none | as is | 3 | new; prints or checks a PR's `manifest:` and `broken:` lines from the record |
 | `tooling/breaks/break.py` | `scripts/break.py` | as is | 3 | the kit's, grown: `--record`, `--retire`, `--restore`, `--take-reports`, `--replay`, a two-run stability check |
 | `tooling/breaks/seen-red.py` | `scripts/seen-red.py` | with changes | 3 | the kit's, grown: `--expect` and two refusals; `TESTS` (:48) and the docstring (:8) name `driver/tests`, which comes out; `dashboard/tests`, `tooling/tests` and a test beside its script stay |
@@ -242,7 +242,7 @@ Not in the table:
 | `tooling/close/close-evidence.py` | `scripts/close-evidence.py` | as is | 3 | the kit's, grown: `--text-only`, `--new-needs-break`, `--no-breaks` |
 | `tooling/close/close-views.py` | none | as is | 6 | new; prints the close's three defect views; imports the dashboard's pipeline |
 | `tooling/close/evidence.py` | `scripts/evidence.py` | as is | 3 | the kit's, grown: `--criterion`, `--new-needs-break`, `--no-breaks`, moved test folders through the path map |
-| `tooling/close/phase-table.py` | none | with changes | 6 | new; prints the phase-end table; `NOTE` (:21) says "Before Day 12" |
+| `tooling/close/phase-table.py` | none | with changes | 6 | new; prints the phase-end table; `NOTE` (:21) said "Before Day 12": the Day is `counted_from.rehearsal`'s, and left out at 1 |
 | `tooling/close/relabel.py` | `scripts/relabel.py` | as is | 6 | the kit's, grown: `at:` and `catchable:`, per-Day counts; `driver reviewer` stays a `found:` value (decision 2) |
 | `tooling/counts/driver-runs.py` | none | stays | - | counts the driver's run log; imports the `driver` package (:50-51) |
 | `tooling/counts/infra-summary.py` | `scripts/infra-summary.py` | as is | 2 | identical |
@@ -275,8 +275,8 @@ Not in the table:
 | `tooling/start/setup-check.py` | `scripts/setup-check.py` | with changes | 7 | the kit's, grown: the no-bypass line, "A track's breaks replay"; `OWN` (:42-51) is the driver's list, and what of it joins `REQUIRED` is settled in that PR |
 | `tooling/start/test_setup_check.py` | `scripts/test_setup_check.py` | with changes | 7 | follows `setup-check.py`; reads the kit's rule from `docs/kit.md` (:210), which is `README.md` here |
 | `tooling/test_token_usage.py` | `scripts/test_token_usage.py` | as is | 4 | the kit's, with 255 more lines of tests; stays beside `token-usage.py` |
-| `tooling/tests/agents/test_agent_cases.py` | none | with changes | 6 | follows `agent-cases.py`; the driver-reviewer tests (:234-390) go with that kind |
-| `tooling/tests/agents/test_improve_loop.py` | none | as is | 6 | follows `improve-loop.py` |
+| `tooling/tests/agents/test_agent_cases.py` | none | with changes | 6 | follows `agent-cases.py`; the six driver-reviewer tests (:241-372) are skipped where there is no `driver` package; three new tests of an agent with no cases |
+| `tooling/tests/agents/test_improve_loop.py` | none | with changes | 6 | follows `improve-loop.py`: its fixtures' case sets were empty, which now stops the script; one new test |
 | `tooling/tests/breaks/test_break.py` | `scripts/test_break.py` | as is | 3 | follows `break.py` |
 | `tooling/tests/breaks/test_break_lines.py` | none | as is | 3 | follows `break-lines.py` |
 | `tooling/tests/breaks/test_seen_red.py` | `scripts/test_seen_red.py` | as is | 3 | follows `seen-red.py` |
@@ -286,7 +286,7 @@ Not in the table:
 | `tooling/tests/close/test_close_views.py` | none | as is | 6 | follows `close-views.py` |
 | `tooling/tests/close/test_evidence.py` | `scripts/test_evidence.py` | as is | 3 | follows `evidence.py` |
 | `tooling/tests/close/test_evidence_workflow.py` | `scripts/test_evidence_workflow.py` | as is | 2 | paths only |
-| `tooling/tests/close/test_phase_table.py` | none | with changes | 6 | follows `phase-table.py`: asserts the "Before Day 12" note (:110) |
+| `tooling/tests/close/test_phase_table.py` | none | with changes | 6 | follows `phase-table.py`: sets Day 12 itself, as the driver's project file would; one new test of Day 1 |
 | `tooling/tests/close/test_relabel.py` | `scripts/test_relabel.py` | as is | 6 | follows `relabel.py` (decision 2) |
 | `tooling/tests/counts/test_driver_runs.py` | none | stays | - | follows `driver-runs.py` |
 | `tooling/tests/counts/test_infra_summary.py` | `scripts/test_infra_summary.py` | as is | 2 | paths only |
