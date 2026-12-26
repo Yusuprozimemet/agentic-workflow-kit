@@ -8,10 +8,11 @@ carries a short quote that must stand literally in today's `plan.md`, so a plan 
 drops the words fails here and the entry is brought up to date with it.
 
 Each criterion of a day spec says which commitments it serves in its own `Plan:` line, from Day
-`PLAN_LINES_FROM` on: Day 1, since a new project has no earlier Day. A project that took the
-lines up after closing Days sets it to the first Day that carries them and keeps the backfill
-`specs/plan/links-days-01-10.json` (the driver's, for its Days 1 to 10): for every criterion of
-the Days before, the commitments it serves, each with words quoted literally from that
+`PLAN_LINES_FROM` on: the project file's `counted_from.plan_lines` (`dashboard/config.json`), Day
+1 with no such field, since a new project has no earlier Day. A project that took the lines up
+after closing Days names the first Day that carries them there and keeps a backfill named after
+the Days before it, `specs/plan/links-days-01-NN.json` (the driver's is `links-days-01-10.json`,
+its lines starting at Day 11): for every criterion of those Days, the commitments it serves, each with words quoted literally from that
 commitment's text (or from its `change`, the note a commitment the plan has since changed
 carries), so the closed specs are not edited. With no Day before, no backfill is read.
 
@@ -50,9 +51,29 @@ PLAN_NONE = re.compile(r"none(?: — .+)?")
 DAY_FILE = re.compile(r"day-(\d+)-[^/\\]+\.md")
 FIELDS = {"id", "short", "section", "owner_day", "rule_about_people", "quote", "text"}
 REPLACES = re.compile(r"^[ \t]*Replaces:(.*)$", re.M)
-PLAN_LINES_FROM = 1  # the first Day whose criteria carry a Plan: line
-BACKFILL_DAYS = range(1, PLAN_LINES_FROM)  # the Days before it, linked in BACKFILL instead: none
-BACKFILL = os.path.join("specs", "plan", "links-days-01-10.json")
+CONFIG = os.path.join(HERE, os.pardir, os.pardir, "dashboard", "config.json")  # the project file
+
+
+def plan_lines_from(path=CONFIG):
+    """The first Day whose criteria carry a Plan: line: the project file's `counted_from.plan_lines`,
+    and Day 1 with no file or no such field."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return int((json.load(f).get("counted_from") or {}).get("plan_lines", 1))
+    except FileNotFoundError:
+        return 1
+
+
+PLAN_LINES_FROM = plan_lines_from()
+BACKFILL_DAYS = range(1, PLAN_LINES_FROM)  # the Days before it, linked in the backfill instead: none in a new project
+
+
+def backfill_file():
+    """The backfill's path under the root, named after the last of BACKFILL_DAYS: links-days-01-10.json
+    where the lines start at Day 11. dashboard/build reads the same name."""
+    return "/".join(("specs", "plan", f"links-days-01-{BACKFILL_DAYS[-1]:02d}.json"))
+
+
 OVERDUE = os.path.join("specs", "plan", "overdue.json")
 NONE_SHARE = 1 / 3
 
@@ -160,7 +181,7 @@ def check(root):
     problems = []
     plan = flat(read(os.path.join(root, "plan.md")))
     promises = json.loads(read(os.path.join(root, "specs", "plan", "promises.json")))
-    links = json.loads(read(os.path.join(root, BACKFILL))) if BACKFILL_DAYS else {}
+    links = json.loads(read(os.path.join(root, backfill_file()))) if BACKFILL_DAYS else {}
     days = spec_criteria(os.path.join(root, "specs"))
 
     texts = {}

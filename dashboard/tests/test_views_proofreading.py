@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from dashboard.tests.dashboard_views_common import demo_data, keys_in, load, page_script
+from dashboard.tests.dashboard_views_common import demo_data, keys_in, late, load, page_script
 
 
 def prf_data(absent=(), commit="abc"):
@@ -302,6 +302,7 @@ class ProofreadingTest(unittest.TestCase):
 
     def test_ci_and_the_drivers_reviewer_are_gates_from_day_16_and_the_work_before(self):
         gate_of = load("spec_drift_views", "spec_drift_views.py").gate_of
+        late(self, PRF_FROM=16)
         self.assertEqual(gate_of("CI"), "CI")
         self.assertEqual(gate_of("driver reviewer"), "driver reviewer")
         self.assertEqual(gate_of("ci", 16), "CI")
@@ -321,6 +322,7 @@ class ProofreadingTest(unittest.TestCase):
                 "problem": None,
             }
 
+        late(self, PRF_FROM=16)
         data = prf_data()
         data["days"] = [
             {"day": 15, "status": "done", "defects": [defect("D15.1", "CI")]},
@@ -455,10 +457,19 @@ class ProofreadingTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "needs node to run the page's model")
     def test_the_stream_says_ci_is_a_gate_from_day_16(self):
+        late(self, PRF_FROM=16)
         words = prf_node(with_prf(prf_data()))["prf"]["words"]
-        said = "From Day 16 CI is a gate in the stream (found: CI in the Notes), with 0 so far"
+        said = "From Day 16 CI is a gate in the stream (found: CI in the Notes), with 0 so far; before it"
         self.assertTrue(said in words, said)
         self.assertNotIn("CI is not in the stream", words)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node to run the page's model")
+    def test_where_ci_is_a_gate_from_day_1_the_stream_names_no_day(self):
+        # the kit's own setting: a count that starts with the project is not said to start anywhere
+        words = prf_node(with_prf(prf_data()))["prf"]["words"]
+        self.assertEqual(re.findall(r"From Day \d+ CI|\bCI is a gate in the stream \(found: CI in the Notes\), with 0 so far\.", words),
+                         ["CI is a gate in the stream (found: CI in the Notes), with 0 so far."])
+        self.assertEqual(re.findall(r"[Ff]rom Day \d+|[Bb]efore Day \d+|Until Day \d+", words), [])
 
     @unittest.skipUnless(shutil.which("node"), "needs node to run the page's model")
     def test_an_empty_tray_of_the_drivers_reviewer_says_why(self):

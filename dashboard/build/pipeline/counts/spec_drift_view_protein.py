@@ -8,17 +8,11 @@ from spec_drift_view_common import _order, _plain, _round, _runs, _stamp
 RECHECKED = ("proven", "unproven", "repair", "broken", "skipped")
 
 
-# What the driver's run log shows of each ability in use. This is the maintainer's mapping, as the mockup at #228
-# draws it, not something the data states: a step that reached its merge with no park used "loop"; every park used
-# "park"; a step with a crash used "recover"; a step that ended stopped used "stop" (none has yet); the run log keeps
-# no rehearsal, so "rehearse" is not counted. A rail is needed at every level and is no step of a run.
-RUN_USE = {
-    "loop": "loop",
-    "park": "park",
-    "recover": "recover",
-    "stop": "stop",
-    "rehearse": "uncounted",
-}
+# What a driver's run log shows of an ability in use, as the ability's own `run_use` names it (dashboard/config.json,
+# `abilities`): a step that reached its merge with no park used "loop"; every park used "park"; a step with a crash
+# used "recover"; a step that ended stopped used "stop". An ability that names none, or one off this list, is
+# "uncounted": the run log has no line for it. A rail is needed at every level and is no step of a run.
+RUN_USE = ("loop", "park", "recover", "stop")
 
 
 def _tally(cells):
@@ -68,7 +62,7 @@ def protein(d):
         )
 
     def run(a):
-        how = "rail" if a.get("role") == "rail" else RUN_USE.get(a.get("key"), "uncounted")
+        how = "rail" if a.get("role") == "rail" else a.get("run_use") if a.get("run_use") in RUN_USE else "uncounted"
         got = runs.get(how)
         return dict(
             how=how,

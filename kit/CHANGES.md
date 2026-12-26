@@ -2769,3 +2769,97 @@ is not to be copied.
   again until the project adds its folder, and nothing warns of it. `recheck.yml` has not run:
   it starts on a push to `main`. The session hooks will push to `dashboard-data` from the first
   session after this merges; the branch does not exist yet.
+
+### 146. The dashboard made the kit's: the driver's thresholds, lists and words out
+
+Pull request 5 of item 142's order. Until now the page and its counts still said the driver's
+things: its Days 12, 13 and 16, its seven abilities, its test folders, its history in the page's
+words. They now read the project file, `dashboard/config.json`, and a project that names nothing
+there gets every count from Day 1.
+
+- **Where a count starts: `counted_from`.** Seven starts that were constants of the driver's
+  history are settings, each 1 where the project names none (decision 7): `rehearsal` (was
+  `SPLIT_FROM = 12` and `ONE_DAY_SPLIT`), `pr_checks` (`PR_LAYERS_FROM` and `PRF_FROM`, 16),
+  `track_reviewer` (13), `catchable` (16), `defect_step` (`ONE_DAY_FROM = 16`), `pr_times` (a pull
+  request, `FROM = 437`) and `plan_lines`. One loader reads them, `project_config()`; the modules
+  keep their constants' names.
+- **`PLAN_LINES_FROM` joins them,** which item 145 left open. `plan-links.py` reads
+  `counted_from.plan_lines` from the same file, and the backfill is named after the Days before
+  it, `links-days-01-NN.json`: the driver's `links-days-01-10.json` is what its Day 11 gives. The
+  plan graph takes the name from `plan-links.py`. `REFERENCE`, the driver's first commit, is gone
+  with the `reference` field, which the page never read.
+- **A count that starts at Day 1 is not said to start anywhere.** The gates' words ("from Day
+  16", "until Day 12") are built from the settings and left out at 1, in the build and in the
+  page's sentence on CI. The fixed lines of the page's scripts lost theirs.
+- **Abilities and tests are the project's.** `abilities` (key, name, role and, optionally,
+  `run_use`) replaces the driver's seven. The kit ships `[]`, and then a pull request with no
+  `Ability:` line is not a problem. `run_use` replaces the table that mapped the driver's keys to
+  what its run log shows. `test_groups` names the project's own test groups; left out, `tests/`
+  is one group; the kit's two groups stay in the code. The test inventory lists the whole tree
+  where it listed the driver's three folders, and the merge graph sets the tests the criteria
+  name beside the project's own groups (`own_tests`), where it read the group `driver`.
+- **A driver's runs are optional (decision 2).** `driver-runs.json` is no longer reported as
+  missing from the data branch; graph 11 says "no driver has run this project" and stays empty;
+  "abilities used in a real run" is drawn only where a driver started a step; the level cards
+  name no Day of the driver's trial.
+- **The page's words.** `index.html` at 19 spots; the gate list in `common.js` (the style command
+  and the project's tests where it named `ruff` and `test-parallel.py`, no Jira, no Day numbers);
+  `model.js`, `gel-protein.js`, `draw.js`, `budget.js`, `cell.js`, `merge.js`, `proofreading.js`.
+  "The kit's figure" is "the plan's baseline": the build reads it from the plan's yardstick
+  table, whoever recorded it. The link to the tag `dashboard-v1` is gone.
+- **The file map's table.** In `file-stations.json` the driver's three app groups are one,
+  `src/`, for a project to rename; `driver/tests/`, `test-parallel` and `docs/trial/` are out.
+- **The example page is a shop's:** seven made-up abilities, four with a `run_use`, so that it
+  draws "In real runs" in each of its states; its test groups are the kit's.
+- **The pull request template** is the driver's (user story, after this merges, evidence, where to
+  look, defects, a self-check in five groups), with the ability list and the contract as
+  placeholders. CI asks a description for "## User story" too. The template names five tools
+  that arrive in 6 and 7 (`pre-push.py`, `brief-check.py`, the track-reviewer, `agent-cases.py`,
+  `close-views.py`): until then their boxes are deleted, as it says of a group that does not
+  apply.
+- **Spec rules.** `found:` takes `CI`, `rehearsal` and `driver reviewer`, from Day 1, and names the
+  setting for a project that took one up later; the `Plan:` rule names the setting where it named
+  the constant. `at:` and `catchable:` wait for `relabel.py` (6), which strips them from the
+  blind file, and `found: track-reviewer` for its agent (6).
+- **Tests.** The driver's tests whose made-up Days assume its history set those Days themselves:
+  `late()` in `dashboard_views_common.py`, `patch_all` in the defects' tests. New tests: the
+  kit's counts all start at 1; the project file names a later start; a project that names no
+  ability, in the count and on the page; a project that names its own test groups; the stream
+  names no Day; `plan-links.py` reads the file and names the backfill. The template test, skipped
+  in 4, runs: the template's list must be the project file's keys.
+- **Checked.** `dashboard/tests/` runs 748 tests, 3 skipped (744 and 4 before); the 35 test files
+  under `tooling/` run 617 (615). `starter-check.py` passes its 5 steps on the commit;
+  `setup-check.py --kit` prints the same 11 `ok` and 2 `FAIL`.
+- **Seen failing.** After the edits, before any test was changed, 62 of the 744 failed (48
+  failures, 14 errors). On `main`'s code, by `seen-red.py --base origin/main`, the new tests
+  reported "8 != 0 : ['at', 'catchable', 'page_ci', 'page_split', 'pr_layers', 'reviewer',
+  'split', 'times']" (the counts start at 1), "1 != 0" (no ability to miss), "{'driver': 2,
+  'live': 0, 'gap': 2, 'tooling': 2} != {'project': 4, 'gap': 2, 'tooling': 2}" (the project's
+  tests), "['From Day 16 CI'] != ['CI is a gate in the stream (found: CI in the Notes), with 0 so
+  far.']", and "FAILED (errors=2)" for `plan-links.py`, which had no `plan_lines_from`.
+- `broken: a count that starts at Day 16 where the project file names no Day → AssertionError: 8 != 0 : ['at', 'catchable', 'page_ci', 'page_split', 'pr_layers', 'reviewer', 'split', 'times']`
+- `broken: driver-runs.json reported as missing from the data branch → AssertionError: 'driver-runs.json' unexpectedly found in ['token-usage.json', 'refusals.json', 'gates.json', 'sessions.json', 'counted.json', 'driver-runs.json', 'replay-history.json', 'pr-times.json']`
+- `broken: a pull request with no ability is a problem where the project names none → AssertionError: 1 != 0`
+- `broken: the project's own test groups are not marked own → AssertionError: {'project': False, 'gap': False, 'tooling': False} != {'project': True, 'gap': False, 'tooling': False}`
+- `broken: plan-links starts the Plan: lines at Day 11 where the project file names no Day → AssertionError: Lists differ: [11, 11, 11, 1] != [11, 1, 1, 1]`
+- `broken: the stream names Day 1 as the Day CI became a gate → AssertionError: Lists differ: ['From Day 1 CI'] != ['CI is a gate in the stream (found: CI in the Notes), with 0 so far.']`
+- `broken: graph 11 says the driver's run log is not counted yet where no driver ran → AssertionError: 'the run log is not counted for this project yet' != 'no driver has run this project'`
+- **Mistakes of mine.** The 14 errors: `project_config()` returned two names no module held, and
+  the tests' `use_project` reads each name back from the module before it sets it. Three new
+  tests first compared long lists, and `seen-red.py` refused their reports for "[40 chars]":
+  they assert a count or a short list now. The first run of the breaks stopped at the first
+  arrow it printed, on this machine's code page, and its manifest lines held this machine's path
+  to Python: run again with UTF-8 and `python`.
+- **Manifest rows corrected,** 22. Nine files marked "as is" needed an edit: the merge graph, graph
+  11's view and the data branch's reader, and six test files or fixtures. Two marked "with
+  changes" needed none and equal the driver's by git blob (`test_page_pr_times.py`,
+  `test_views_gel_protein.py`). Now 171 as is and 86 with changes.
+- **Left for later pull requests.** The rules for `at:`, `catchable:` and `found: track-reviewer`
+  (6). The job pattern of the pull request times takes any "<name>, shard N", and the kit's two
+  test groups say `spec-drift-tests.yml` runs them, until `tests.yml` arrives (7). The gate list
+  and the file map still show tools that arrive in 6 to 8. `README.md`'s setup step and
+  `docs/architecture.md`'s box for `dashboard/config.json` do not name the new fields (8).
+- **Open.** `READS` in `replay-history.py` still holds no folder for a project's own code (item
+  145): it did not move to the project file here. The roles "rung" and "rail" and `run_use` are
+  the driver's model of a product: a project whose product has no such split names every ability
+  a rung. `src/` in `file-stations.json` is a guess at where a project keeps its code.

@@ -105,7 +105,7 @@ function atpDraw(B, get, onDay) {
     fig4(money(B.on_days), `${B.on_days_pct}%`, "on the Days", `The spec, the tracks and the close of each Day: ${money(B.own)} on the Days’ own branches and ${money(B.home)} in their sessions’ replies on main.`
       + (B.built ? ` ${money(B.days_per_built)} for each of the ${n(B.built, "promise", "promises")} built.` : "")),
     fig4(money(B.between), `${B.between_pct}%`, "between the Days", rest.length ? `${cap(andList(rest.map(c => `${c.label} ${money(c.u)}`)))}.` : "Nothing was spent between Days."),
-    fig4(money(B.total), null, "of tokens at list prices", `Not a bill: the maintainer pays a flat subscription. ${n(B.dates, "date", "dates")}, ${n(B.replies, "reply", "replies")}.`
+    fig4(money(B.total), null, "of tokens at list prices", `Not a bill: list prices, whatever the maintainer pays. ${n(B.dates, "date", "dates")}, ${n(B.replies, "reply", "replies")}.`
       + (B.closed ? ` Shared over the ${n(B.closed, "closed Day", "closed Days")}, it is ${money(B.per_closed)} each.` : "")));
   const share = $("share");
   share.replaceChildren(...PT.map((v, i) => v ? h("i", { class: "p" + i, style: `flex:${(100 * v / B.total).toFixed(2)} 0 0` }) : null).filter(Boolean));
@@ -167,7 +167,7 @@ function atpDraw(B, get, onDay) {
   [["A session has one home.", " A reply on a branch counts to that branch. A reply on main counts to the branch its session spent the most on, so a session that audited a Day and then built the dashboard counts its audit as dashboard."],
     ["Stayed on main is not idle.", " A session that never left main read, audited, answered or ran the steps after a merge. Which Day it served is not known, so it stands between the Days."],
     ["An open Day is not in the average.", " Its dollars are still moving. It has a column, and the average waits for its close."],
-    ["List prices are not the bill.", " The maintainer pays a flat subscription. The beads measure use on the pay-per-token price list, for this repository’s sessions only, counted on the maintainer’s computer."],
+    ["List prices are not the bill.", " Whatever the maintainer pays, the beads measure use on the pay-per-token price list, for this repository’s sessions only, counted on the maintainer’s computer."],
     ["Upkeep is not waste.", " A cell that stops its upkeep dies. A reply that does not read the conversation does not know the work. Only the part a shorter conversation would not have read is avoidable."],
     ["Growth is not all tissue.", " Writing context and output includes the attempts that failed and the checks that passed. The beads count dollars, not what was built."],
     ["A bead is not a molecule.", ` It is ${money(B.unit)}, rounded: a column or a part can be up to about one bead from its exact dollars, and a part worth less than half a bead on a date may have none there.`]].forEach(([b, t]) => li(bends, b, t));

@@ -4,12 +4,14 @@
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
-from test_spec_drift import HERE, sd
+from test_spec_drift import HERE, patch_all, sd
 
 
 DEFECT_NOTES = {
@@ -72,6 +74,12 @@ class GateReportTest(unittest.TestCase):
 
 class DefectCountTest(unittest.TestCase):
     """The closed found: list read into stages, and the counts per Day (specs/README.md)."""
+
+    def setUp(self):
+        # The made-up Days are a project's that took four rules up after its first Days, as the driver did; the
+        # kit's own counts start at Day 1 (CountedFromTest).
+        for name, day in (("SPLIT_FROM", 12), ("PR_LAYERS_FROM", 16), ("TRACK_REVIEWER_FROM", 13), ("CATCHABLE_FROM", 16)):
+            self.enterContext(patch_all(name, day))
 
     def test_stages_per_criterion_late_escapes_rater_and_values_off_the_list(self):
         line = lambda i, found, made: f"- **Defect** {i} — found: {found} · cause: spec · made: {made} · x.\n"
@@ -286,9 +294,31 @@ class DefectCountTest(unittest.TestCase):
         self.assertEqual([round(x, 3) for x in sd.wilson(9, 21)], [0.245, 0.635])
         self.assertEqual(sd.wilson(0, 0), (0.0, 1.0))
 
-    def test_the_page_and_the_counts_start_ci_and_the_drivers_reviewer_on_the_same_day(self):
+
+class CountedFromTest(unittest.TestCase):
+    """The Day (for the times, the pull request) each count starts at is the project's: dashboard/config.json."""
+    KEYS = ("rehearsal", "pr_checks", "track_reviewer", "catchable", "defect_step", "pr_times", "plan_lines")
+
+    def config(self, fields):
+        folder = tempfile.mkdtemp(prefix="spec-drift-config-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as f:
+            json.dump(fields, f)
+        return sd.project_config(os.path.join(folder, "config.json"))["COUNTED_FROM"]
+
+    def test_the_kits_own_counts_all_start_at_1_on_the_page_and_in_the_counts(self):
+        import spec_drift_view_pr_times
         import spec_drift_views
-        self.assertEqual((spec_drift_views.PRF_FROM, sd.PR_LAYERS_FROM), (16, 16))
+        starts = dict(split=sd.SPLIT_FROM, pr_layers=sd.PR_LAYERS_FROM, reviewer=sd.TRACK_REVIEWER_FROM,
+                      catchable=sd.CATCHABLE_FROM, page_ci=spec_drift_views.PRF_FROM, at=spec_drift_views.ONE_DAY_FROM,
+                      page_split=spec_drift_views.ONE_DAY_SPLIT, times=spec_drift_view_pr_times.FROM)
+        later = sorted(k for k, v in starts.items() if v != 1)
+        self.assertEqual(len(later), 0, later)
+
+    def test_a_project_names_a_later_start_and_what_it_leaves_out_starts_at_1(self):
+        self.assertEqual(self.config(dict(counted_from=dict(rehearsal=12, pr_times=437))),
+                         dict(dict.fromkeys(self.KEYS, 1), rehearsal=12, pr_times=437))
+        self.assertEqual(self.config({}), dict.fromkeys(self.KEYS, 1))
 
 
 class RepoUrlTest(unittest.TestCase):

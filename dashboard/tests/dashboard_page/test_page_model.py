@@ -42,7 +42,7 @@ class ModelTest(unittest.TestCase):
         got = model(data(needs_attention=NEEDS))["attention"]
         broken, waiting, never = got["groups"][0]["lines"][0], got["groups"][2]["lines"][0], got["folded"][0]["lines"][0]
         self.assertEqual(broken, dict(mark="bad", ids="C1.1 · Day 1", more=[], text="The replay fails: `x`.", at=[
-            dict(id="prt", title="What can the driver do, and can I rely on it?"), dict(id="mrg", title="Does the code still pass the spec?")]))
+            dict(id="prt", title="What can it do, and can I rely on it?"), dict(id="mrg", title="Does the code still pass the spec?")]))
         self.assertEqual((waiting["ids"], waiting["at"]), ("H2.1 · Day 2", []))
         # eight ids: the first six, and the rest folded; seven would fold one id alone, so they are all printed
         self.assertEqual((never["ids"], never["more"]), ("C1.2 C1.3 C1.4 C1.5 C1.6 C1.7", ["C1.8", "C1.9"]))
@@ -161,10 +161,10 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((cost["cells"][1]["t"], cost["cells"][1]["b"]),
                          ("Cost of each merged pull request · Day 2: $1.80, above the baseline of $1.50", ["$9 over 5"]))
         self.assertEqual(cost["cells"][2]["b"], ["Day 3 is in progress: it is counted at its close."])
-        self.assertEqual((cost["note"], round(cost["line"], 3)), ("kit's baseline: $1.50", 0.833))
+        self.assertEqual((cost["note"], round(cost["line"], 3)), ("baseline: $1.50", 0.833))
         # The row already says "Not measured yet": the cell's own "none yet:" is not said after it.
         self.assertEqual(g["waiting"], [dict(name="Times it stopped", why="only fake projects")])
-        self.assertEqual(g["read"]["t"], "Above the kit's baseline on 1 of 2 Days for cost")
+        self.assertEqual(g["read"]["t"], "Above the plan's baseline on 1 of 2 Days for cost")
         self.assertIn(["Times it stopped", "only fake projects."], got["notMeasured"])
         self.assertEqual(got["notMeasured"][-1][0], "Where a date's time goes, and who waits for whom")
 
@@ -184,7 +184,7 @@ class ModelTest(unittest.TestCase):
                          [round(v / top, 3) for v in (1.0, 2.0, 1.0, 1.5, 1.5)])
         self.assertEqual((cost["now"], cost["day"], cost["avgText"], cost["cmp"]), ("$1.00", 2, "$1.50", "better"))
         self.assertEqual([p["day"] for p in cost["spark"]], [1, 2])
-        self.assertEqual(cost["b"], ["Every Day between $1.00 and $2.00, average so far $1.50; the kit with a person driving every step: $1.50. "
+        self.assertEqual(cost["b"], ["Every Day between $1.00 and $2.00, average so far $1.50; the plan's baseline: $1.50. "
                                      "The last Day was better than the average."])
         # Refusals have no better direction: no colour, though the last Day is over the average.
         self.assertEqual((ref["cmp"], ref["base"], ref["now"]), ("", None, "6"))
@@ -211,7 +211,7 @@ class ModelTest(unittest.TestCase):
                          ["5 refused", "1 refused", "0 refused", "failed on 1 pull request", "failed on 0 pull requests", "2 pull requests merged"])
         notes = {s["name"]: s["note"] for s in P["stages"]}
         self.assertEqual((P["hooks"]["note"], notes["CI on every pull request"]), ("6 refusals", "the PR checks workflow failed on 2 pull requests; graph 6 counts any workflow"))
-        self.assertEqual((gates["ruff"]["plain"], gates["Style check"]["plain"], gates["Compose and Prometheus"]["kind"]),
+        self.assertEqual((gates["The style command"]["plain"], gates["Style check"]["plain"], gates["Compose and Prometheus"]["kind"]),
                          ("not counted yet", "in the PR checks' count", "kit"))
         self.assertEqual([(p["name"], p["n"], p["pct"]) for p in P["phases"]],
                          [("Before any code", 1, 25), ("While writing", 2, 50), ("At the close", 1, 25), ("After the merge", 0, 0)])
@@ -309,7 +309,9 @@ class ModelTest(unittest.TestCase):
         ladder = g.get("ladder", [])
         self.assertEqual(len(ladder), 4)
         self.assertEqual([r.get("cls") for r in ladder], ["", "now", "", "wait"])
-        self.assertEqual(ladder[1].get("state"), "Where the trial's project is: 4 steps run")
+        self.assertEqual(ladder[1].get("state"), "Where the project is: 4 steps run")
+        # the cards name no Day of any project's history: a project made from the kit starts at level 0
+        self.assertEqual([r for r in ladder + model(data())["g1"]["ladder"] if "Day" in (r.get("state") or "") + (r.get("need") or "")], [])
         self.assertEqual((ladder[2].get("state"), ladder[2].get("run"), ladder[2].get("of")), ("3 of 15 in a row", 3, 15))
         self.assertEqual(ladder[3].get("state"), "Waits on level 2")
         # Each level card says who starts and who merges at it.
@@ -341,7 +343,7 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((cost["avgNote"], round(cost["line"], 3)), ("average so far: $2.40 over every pull request", 0.625))
         self.assertEqual((replies["avg"], replies["avgNote"]), ([], ""))
 
-    def test_graph_2_cost_row_says_its_count_changed_at_day_7(self):
+    def test_graph_2_cost_row_has_no_note_of_a_changed_count(self):
         value = lambda day, v, text: dict(day=day, value=v, text=text)
         got = model(data(yardsticks=dict(days=[1, 2], problems=[], rows=[
             dict(key="cost", name="Cost of each merged pull request", unit="$", decimals=2, baseline=1.5,
@@ -349,10 +351,8 @@ class ModelTest(unittest.TestCase):
             dict(key="parks", name="Times it stopped", unit="", decimals=0, baseline=None,
                  values=[value(1, 1, "one park"), value(2, 2, "two parks")])])))["g2"]
         self.assertEqual(len(got.get("rows", [])), 2)
-        self.assertEqual(got["rows"][0].get("foot"), "Days 1 to 6 count every pull request merged since the last count, outside work included; "
-                                                     "from Day 7 on, each Day counts its own only. The two halves of the row do not compare; "
-                                                     "graph 8, with a column for each Day, has the split.")
-        self.assertIsNone(got["rows"][1].get("foot"))
+        # every Day counts its own pull requests: the driver's row changed its count at its Day 7, the kit's never does
+        self.assertEqual([r.get("foot") for r in got["rows"]], [None, None])
 
     def test_graph_10_puts_one_date_on_the_clock_of_the_machine_that_recorded_the_sessions(self):
         # The sessions are stamped +01:00, GitHub's times are UTC: a pull request opened at 09:30Z sits at 10:30 on
@@ -753,7 +753,7 @@ class ModelTest(unittest.TestCase):
         self.assertEqual([c.get("cls") for c in Y.get("chips") or []], ["bad", "bad", "", "none", ""])
         self.assertEqual(Y.get("chips"), [
             dict(key="cost", name="Cost of each merged pull request", value="$10.77", word="worse than its average $2.67", cls="bad",
-                 title="Cost of each merged pull request, main sessions. The kit's figure: $1.86"),
+                 title="Cost of each merged pull request, main sessions. The plan's baseline: $1.86"),
             dict(key="replies", name="Replies for each merged pull request", value="45.5", word="worse than its average 36.8", cls="bad",
                  title="Replies for each merged pull request, main sessions"),
             dict(key="parks", name="Times the driver stopped for a person", value="2", word="better than its average 4", cls="",

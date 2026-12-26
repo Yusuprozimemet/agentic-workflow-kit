@@ -376,17 +376,13 @@ class ReflexTest(unittest.TestCase):
         self.assertEqual(
             [
                 bool(v.reflex(runs_data(**k))["missing"])
-                for k in ({}, {"commit": None}, {"absent": ["driver-runs.json"]})
+                for k in ({}, {"commit": None})
             ],
-            [False, True, True],
+            [False, True],
         )
         self.assertEqual(
             v.reflex(runs_data(commit=None))["missing"],
-            "the dashboard-data branch is missing, so no step of the driver is drawn.",
-        )
-        self.assertEqual(
-            v.reflex(runs_data(absent=["driver-runs.json"]))["missing"],
-            "the dashboard-data branch has no driver-runs.json, so no step of the driver is drawn.",
+            "the dashboard-data branch is missing, so no step of a driver is drawn.",
         )
         data = runs_data()
         data["driver_runs"] = {
@@ -398,7 +394,8 @@ class ReflexTest(unittest.TestCase):
         }
         self.assertEqual(
             v.reflex(data)["missing"],
-            "the driver's run log is not counted for this project yet, so no step is drawn.",
+            "no driver has run this project, so no step is drawn. Where one does, its run log is counted into "
+            "driver-runs.json on the dashboard-data branch.",
         )
         self.assertEqual(v.reflex(data)["rows"], [])
         self.assertIsNone(v.reflex(runs_data())["missing"])
@@ -588,17 +585,13 @@ class ReflexPageTest(unittest.TestCase):
         )
 
     def test_with_the_run_log_missing_nothing_is_drawn(self):
-        data = runs_data(absent=["driver-runs.json"])
+        # driver-runs.json is optional on the data branch: a project no driver ran has none, and is not said to lack it
+        data = runs_data()
+        data["driver_runs"] = {"source": "docs/dashboard/driver-runs.json", "counted": None, "level_2": None, "steps": None, "parks": None}
         data["reflex"] = load("spec_drift_views", "spec_drift_views.py").reflex(data)
         got = self.draw(data)
-        self.assertEqual(
-            [got["empty"], got["figs"], got["trial"]["boxes"]],
-            [
-                "the dashboard-data branch has no driver-runs.json, so no step of the driver is drawn.",
-                0,
-                0,
-            ],
-        )
+        self.assertEqual(got["empty"].split(",")[0], "no driver has run this project")
+        self.assertEqual([got["figs"], got["trial"]["boxes"]], [0, 0])
 
     def test_the_reflex_reconciles_with_the_proteins(self):
         reconcile = load("dashboard_reconcile", "dashboard-reconcile.py")

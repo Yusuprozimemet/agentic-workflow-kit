@@ -262,7 +262,7 @@ GONE_KEYS = ("where", "g3", "g4", "g5", "map", "g8", "g9", "g11", "cel", "how", 
 ANCHORS = (("prt", ("g3", "g4", "g5")), ("atp", ("g8",)), ("rng", ("g9",)))
 EYEBROWS = {"whr": "Where we are · the plan as one turn of the cell cycle, a checkpoint at each stop", "prt": "Graphs 3–5 · drawn as proteins",
             "atp": "Graph 8 · drawn as an energy budget", "rng": "Graph 9 · drawn as growth rings",
-            "rfx": "Graph 11 · every step the driver started, one row each"}
+            "rfx": "Graph 11 · every step a driver started, one row each"}
 
 # gelDraw() and protDraw() on the model of the data from stdin, on a document that keeps every node it is given: how
 # many marks of each kind they drew, and the words of the proteins' figures.

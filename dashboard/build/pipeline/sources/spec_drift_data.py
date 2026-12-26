@@ -9,6 +9,7 @@ from spec_drift_common import (
     DATA,
     DATA_BRANCH,
     DATA_FILES,
+    OPTIONAL_DATA,
     DATA_FOLDER,
     FINISHED,
     PAGE,
@@ -72,9 +73,10 @@ def data_text(name):
 
 def data_source():
     """What the page says of where its counts and re-check rows came from: the branch's commit and when
-    it was made, or None when there is no branch; and the files it lacks, each drawn as not on record."""
+    it was made, or None when there is no branch; and the files it lacks, each drawn as not on record. A file a
+    project may never hold (OPTIONAL_DATA) is not lacking."""
     return dict(branch=DATA_BRANCH, commit=DATA["commit"] and DATA["commit"][:12], at=DATA["at"],
-                absent=[n for n in DATA_FILES if n not in DATA["held"]])
+                absent=[n for n in DATA_FILES if n not in DATA["held"] and n not in OPTIONAL_DATA])
 
 
 def page_json(name):

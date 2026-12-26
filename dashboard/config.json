@@ -8,5 +8,7 @@
   "areas": [],
   "frozen": [],
   "test_count": {"files": "(^|/)test_[^/]*\\.py$", "test": "^ +(async )?def test_"},
-  "code_under_tests": []
+  "code_under_tests": [],
+  "counted_from": {},
+  "abilities": []
 }

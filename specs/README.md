@@ -141,11 +141,24 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   - the ID, after `**Defect**`: `D<NN>.<n>`, the day's defects numbered from 1 in the order they
     are written (`- **Defect** D28.1 — found: …`). A short spec's Defect lines take none.
   - `found:` where, exactly one of `auditor`, `spec-change PR` (before any code); `review`,
-    `seen red` (a new test that passed on `main`'s code), `break on purpose`, `self`, `Track <X>`
-    (before merge); `close`, `evidence replay` (the close's rehearsal or the replay after its
-    merge failed), `dashboard`, `Day <NN> review` (after the track merged: an escape). The
-    dashboard sets the defects each gate found (`auditor`, `seen red`, `break on purpose`,
-    `evidence replay`, and the hooks' refusals) beside the tokens it cost (`gates.json`).
+    `seen red` (a new test that passed on `main`'s code), `break on purpose`, `self`, `Track <X>`,
+    `CI` (a required check that failed on the open pull request and showed a real fault; the
+    close's rehearsal failing stays `rehearsal`) and `driver reviewer` (where a driver runs the
+    project: its reviewer, on a pull request it read) (before merge); `close`, `rehearsal` (the
+    close's rehearsal failed, before its merge), `evidence replay` (the replay after its merge
+    failed), `dashboard`, `Day <NN> review` (after the track merged: an escape). The list is
+    closed: `spec-drift.py` prints any other value as "not on the list". `driver reviewer` is
+    not `review`, the main session's own reading. `spec-drift.py` reads `self` and `Track <X>`
+    as one stage, the work, and counts, per Day, the Defect lines per criterion, the late ones
+    (any stage after the two before any code) and the escapes. The dashboard sets the defects
+    each gate found (`auditor`, `seen red`, `break on purpose`, `evidence replay` with
+    `rehearsal`, and the hooks' refusals) beside the tokens it cost (`gates.json`). These
+    values hold from Day 1. A project that took one up after closing Days names the first Day
+    that uses it in `dashboard/config.json` (`counted_from`: `rehearsal`; `pr_checks` for `CI`
+    and `driver reviewer`), since closed Notes are not rewritten: before that Day
+    `evidence replay` is read as either replay, and `CI` or `driver reviewer` as off the list.
+    `dashboard/build/pipeline/sources/spec_drift_common.py` lists what else `counted_from`
+    takes.
   - `cause:` exactly one of `spec` (wrong, missing a case, or not meetable as written),
     `implementation` (the spec was right, the code did not do it), `process` (the workflow and
     the record around the code: branch names, Jira keys, a break run wrong, a track announced
@@ -210,9 +223,10 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   in neither form, an unknown ID or a quote it cannot find, and warns when more than a third of
   a Day's criteria say `Plan: none`: the plan may need a change. A `Plan:` line is criterion
   wording: write and change it in the spec-change PR. The dashboard's plan graph draws from
-  these lines. A project that takes the lines up after closing Days sets `PLAN_LINES_FROM` in
-  `plan-links.py` to the first Day that carries them and links the earlier Days' criteria in
-  `specs/plan/links-days-01-10.json`, as the driver did at its Day 11: closed specs are not
+  these lines. A project that takes the lines up after closing Days names the first Day that
+  carries them in `dashboard/config.json` (`counted_from.plan_lines`) and links the earlier
+  Days' criteria in `specs/plan/links-days-01-NN.json`, `NN` the last Day before it (the
+  driver's is `links-days-01-10.json`, its lines starting at its Day 11): closed specs are not
   edited.
 - **Overdue commitments come before additions.** A commitment is overdue when its `owner_day`
   in `specs/plan/promises.json` is at or before the current Day and no criterion in force names

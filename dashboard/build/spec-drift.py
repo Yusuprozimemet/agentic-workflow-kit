@@ -40,8 +40,13 @@ another's. Both are read from the tree, like the gap; neither depends on what a 
 The project file, dashboard/config.json at the root, holds what git cannot tell about this
 repository, every field optional: tests renamed to another stem and directories moved, by PR
 (`renamed`, `moved`: [pr, old, new]), the directories a Verify block may cd into (`verify_bases`),
-the packages each service takes under `package_root` (`services`), and the infra workflow's file
-(`infra_workflow`; none, and gh is not asked for its runs).
+the packages each service takes under `package_root` (`services`), the infra workflow's file
+(`infra_workflow`; none, and gh is not asked for its runs), the Day or pull request a count starts at
+where it is not the first (`counted_from`: rehearsal, pr_checks, track_reviewer, catchable, defect_step,
+pr_times, plan_lines; pipeline/sources/spec_drift_common.py says what each is), what the product can do
+(`abilities`: key, name, role "rung" or "rail", and optionally run_use; none until the project names one)
+and its own tests by what runs them (`test_groups`: [key, pattern, label, when]; tests/ as one group
+where the field is left out).
 """
 import argparse
 import ast
@@ -269,7 +274,7 @@ def main():
         attach_abilities(index, stories["stories"])
         criterion_states(index, days, replay)
         planned = plan_graph(head, blobs, rows)
-        tests = test_inventory(run("git", "ls-tree", "-r", "--name-only", head, "driver/tests/", "tooling/", "dashboard/tests/").split("\n"),
+        tests = test_inventory(run("git", "ls-tree", "-r", "--name-only", head).split("\n"),
                                lambda path: blobs.read(head, path))
         now = dict(generated=datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
                    head=snaps[-1]["sha"], last_pr=snaps[-1]["pr"],

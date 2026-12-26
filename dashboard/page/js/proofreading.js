@@ -207,8 +207,8 @@ function prfDraw(P, get, onDay) {
   $("k-back").textContent = comma(M.back.n); $("k-esc").textContent = comma(M.escaped.n); $("k-leak").textContent = comma(leak ? leak.caught : 0);
   const CI = P.ci, ciName = w => w === "Evidence replay" ? "Evidence replay (the close's rehearsal)" : w, rehearsal = G.find(g => g.key === "rehearsal");
   $("ci").replaceChildren(h("span", { class: "h" }, "CI on every pull request"), ...CI.workflows.map(w => h("span", null, h("b", null, comma(w.failed)), ciName(w.name))),
-    h("span", { class: "rest" }, CI.counted ? `Pull requests each workflow failed on, of ${comma(CI.merged)} merged; ${comma(CI.failed_any)} had at least one failed workflow. From Day ${CI.from_day} CI is a gate in the stream (found: CI in the Notes), with ${comma(CI.caught)} so far; before it the Notes credit it no defect, except through the close's rehearsal, which has ${rehearsal ? rehearsal.caught : 0} so far.`
-      : `No workflow run is counted yet. From Day ${CI.from_day} CI is a gate in the stream (found: CI in the Notes); before it the Notes credit it no defect, except through the close's rehearsal.`));
+    h("span", { class: "rest" }, CI.counted ? `Pull requests each workflow failed on, of ${comma(CI.merged)} merged; ${comma(CI.failed_any)} had at least one failed workflow. ${CI.from_day > 1 ? `From Day ${CI.from_day} CI` : "CI"} is a gate in the stream (found: CI in the Notes), with ${comma(CI.caught)} so far${CI.from_day > 1 ? `; before it the Notes credit it no defect, except through the close's rehearsal, which has ${rehearsal ? rehearsal.caught : 0} so far` : ""}.`
+      : `No workflow run is counted yet. ${CI.from_day > 1 ? `From Day ${CI.from_day} CI` : "CI"} is a gate in the stream (found: CI in the Notes)${CI.from_day > 1 ? "; before it the Notes credit it no defect, except through the close's rehearsal" : ""}.`));
   const at = P.counted_at ? ` · the gates' runs and dollars are counted up to ${String(P.counted_at).slice(0, 16).replace("T", " ")}` : "";
   $("stamp").textContent = `Drawn from the page's data at ${P.head || "?"}${P.last_pr ? ` (#${P.last_pr})` : ""}, generated ${P.generated}${at}`;
 
@@ -245,7 +245,7 @@ function prfDraw(P, get, onDay) {
     : " has read no Day's tags yet.");
   if (P.hooks) li(finds, "The hooks", ` refused ${n(P.hooks.refused, "call", "calls")}${P.hooks.guards.length ? ` (${P.hooks.guards.map(g => `${g.guard} ${g.refused}`).join(", ")})` : ""}${P.hooks.cost != null ? ` for ${money(P.hooks.cost)}` : ""}. No defect in the Notes is credited to them.`);
   [["Only what was found.", " A defect here is one somebody found and wrote in a Day's Notes. So the stream itself ends at zero; what nobody found is an estimate, written past the last layer. In a cell, what survives is exactly what is not seen."],
-    ["The checks are not fixed machinery.", " A cell's three checks do not change. Here a gate is added or changed between Days: the close's rehearsal is counted only from Day 12, and before that its catches sit with the evidence replay."],
+    ["The checks are not fixed machinery.", " A cell's three checks do not change. Here a gate can be added or changed between Days, and a catch made before the change sits where the Notes of its Day put it."],
     [`${n(P.days.length, "Day", "Days")} in one stream.`, " Each Day passes the layers once; the picture pools them. A square dot in \"while writing\" passed all four layers of the Day that made it and is drawn where a later Day noticed it."],
     ["Later is drawn further right,", " not lower as on the pipe below. Inside a layer the order means nothing: the leak is drawn before the gates only to keep it apart."],
     ["The leak is not a membrane.", " \"Noticed in the work\" is where a defect goes when its line names no gate. A catch by a gate the Notes do not name is counted there too."],

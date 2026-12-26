@@ -247,6 +247,9 @@ def merge_graph(d):
                tests_cited=len({t for c in index for t in c.get("tests") or []}),
                inventory={g.get("key"): g["tests"] if isinstance(g.get("tests"), int) else len(g.get("tests") or [])
                           for g in groups},
+               # the tests of the project's product: the groups the project names, or tests/ (test_inventory's `own`)
+               own_tests=sum(g["tests"] if isinstance(g.get("tests"), int) else len(g.get("tests") or [])
+                             for g in groups if g.get("own")),
                win=dict(min=min(wins), max=max(wins)) if wins else dict(min=0, max=0),
                flap=dict(_flap(followed), crit_twice=sum(1 for k in per.values() if k > 1)),
                early_n=sum(len(m["early"]) for m in merges),

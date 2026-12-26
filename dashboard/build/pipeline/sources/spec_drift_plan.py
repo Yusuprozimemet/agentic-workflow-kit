@@ -1,8 +1,9 @@
 """spec-drift.py's plan graph: what `plan.md` commits to, and which criteria say they serve each commitment.
 
 Read at the head commit, never from a reader: `specs/plan/promises.json` (the commitments), the backfill
-`specs/plan/links-days-01-10.json` for Days 1 to 10, and each later criterion's own `Plan:` line, parsed with
-`tooling/gates/plan-links.py`'s patterns so the page and the check read one format. A project with no promise file
+`tooling/gates/plan-links.py` names for the Days before the project's `counted_from.plan_lines` (none in a new
+project), and each later criterion's own `Plan:` line, parsed with that script's patterns so the page and the
+check read one format. A project with no promise file
 gets no plan graph, and the page says so.
 """
 
@@ -18,10 +19,7 @@ plan_links = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(plan_links)
 
 PROMISES = "specs/plan/promises.json"
-BACKFILL = "specs/plan/links-days-01-10.json"
 OVERDUE = "specs/plan/overdue.json"
-# The plan a person approved: the first commit, which landed with Day 1's spec. P01 to P69 come from it.
-REFERENCE = "2d64383"
 
 
 def _json(text):
@@ -106,7 +104,8 @@ def plan_graph(head, blobs, rows):
     promises = _json(blobs.read(head, PROMISES))
     if not isinstance(promises, list):
         return None
-    backfill = _json(blobs.read(head, BACKFILL))
+    # read only where a Day comes before the first with Plan: lines, as plan-links.py reads it
+    backfill = _json(blobs.read(head, plan_links.backfill_file())) if plan_links.BACKFILL_DAYS else None
     said = {}
     links, quotes, unlined = criterion_links(head, blobs, backfill if isinstance(backfill, dict) else {}, said)
     commitments = [dict(id=p.get("id"), short=p.get("short", ""), section=p.get("section", ""),
@@ -115,7 +114,7 @@ def plan_graph(head, blobs, rows):
                         text=p.get("text", ""), note=p.get("change", ""))
                    for p in promises if isinstance(p, dict) and p.get("id")]
     owed = _json(blobs.read(head, OVERDUE))
-    return dict(reference=REFERENCE, commitments=commitments, links=links, said=said, quotes=quotes, unlined=unlined,
+    return dict(commitments=commitments, links=links, said=said, quotes=quotes, unlined=unlined,
                 replaced=replaced(head, blobs), rewrites=plan_rewrites(head, rows),
                 # the commitments recorded as overdue, and the Day each is to be settled by
                 overdue={x["id"]: x.get("settled_by") for x in owed if isinstance(x, dict) and x.get("id")}

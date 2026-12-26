@@ -3,17 +3,19 @@ spec_drift_views.py imports it for spec-drift.py, demo-data.py and the tests."""
 
 import re
 
+from spec_drift_common import COUNTED_FROM
 from spec_drift_view_budget import _part
 from spec_drift_view_common import _quote, _stamp
 from spec_drift_view_proofreading import _tag
 
 
 # A Defect line's at: is read from this Day on (specs/README.md): before it, a line is placed from its found: alone.
-ONE_DAY_FROM = 16
+# The project's `counted_from.defect_step` (dashboard/config.json), Day 1 unless it says.
+ONE_DAY_FROM = COUNTED_FROM["defect_step"]
 
 
 # The first Day whose close has a rehearsal and a replay: spec_drift_metrics.SPLIT_FROM, which imports numpy.
-ONE_DAY_SPLIT = 12
+ONE_DAY_SPLIT = COUNTED_FROM["rehearsal"]
 
 
 # Each agent as the Day's steps name it: its name, what it does, and the [step kind, sub] pairs it covers.
