@@ -4,13 +4,26 @@ spec_drift_views.py imports it for spec-drift.py, demo-data.py and the tests."""
 import datetime
 import re
 
+from spec_drift_common import COUNTED_FROM
 from spec_drift_view_common import _round, _stamp
 
 
 # Graph 7's gates, in the order work passes them: `key` is the found: value a Defect line names, `name` graph 7's
 # name for it and `at` how a sentence names it (they moved here from dashboard.js's GATES unchanged). `label`, `sub`
 # and `does` are the proofreading stream's words for it, as the mockup at #228 has them.
-PRF_FROM = 16  # the metrics module's PR_LAYERS_FROM: the Day from which CI and the driver's reviewer are gates
+# The Days three gates are counted from are the project's (dashboard/config.json, `counted_from`), Day 1 unless it
+# says: PRF_FROM is the metrics module's PR_LAYERS_FROM, the Day from which CI and the driver's reviewer are gates.
+PRF_FROM = COUNTED_FROM["pr_checks"]
+PRF_SPLIT = COUNTED_FROM["rehearsal"]
+PRF_REVIEWER = COUNTED_FROM["track_reviewer"]
+
+
+def _since(day, text):
+    """`text` with its {day} filled where a gate's count starts after Day 1, else nothing: a count that starts with
+    the project needs no saying."""
+    return text.format(day=day) if day > 1 else ""
+
+
 
 
 PRF_GATES = (
@@ -26,7 +39,7 @@ PRF_GATES = (
     dict(key="track-reviewer", name="The track-reviewer", at="the track-reviewer", label="The track-reviewer",
          sub="the brief, then the diff",
          does="An agent with a fresh context reads each track twice: the brief before the implementer starts, and "
-         "the diff before the pull request. Counted from Day 13."),
+         "the diff before the pull request." + _since(PRF_REVIEWER, " Counted from Day {day}.")),
     dict(key="seen red", name="A test seen failing", at="a test seen failing", label="A test seen failing",
          sub="seen-red.py",
          does="Runs the branch's new tests on main's code: they must fail, for the reason the spec gives."),
@@ -37,14 +50,16 @@ PRF_GATES = (
     dict(key="review", name="The main session's diff review", at="the diff review", label="The diff review",
          sub="the main session",
          does="The main session reads the implementer's diff before it runs the checks and commits."),
-    dict(key="CI", name="CI on the pull request", at="CI", label="CI", sub=f"required checks, from Day {PRF_FROM}",
-         does="The required checks on the open pull request. A defect a failed check showed is caught here. Counted "
-         f"from Day {PRF_FROM}: before it the Notes had no value for CI, and such a catch sits where the Notes put it."),
+    dict(key="CI", name="CI on the pull request", at="CI", label="CI",
+         sub="required checks" + _since(PRF_FROM, ", from Day {day}"),
+         does="The required checks on the open pull request. A defect a failed check showed is caught here."
+         + _since(PRF_FROM, " Counted from Day {day}: before it the Notes had no value for CI, and such a catch sits "
+                  "where the Notes put it.")),
     dict(key="driver reviewer", name="The driver's reviewer", at="the driver's reviewer", label="The driver's reviewer",
-         sub=f"on driver runs, from Day {PRF_FROM}", none="none yet: on driver runs only",
-         does="A session with a fresh context reads the pull request once it is open, when the driver runs the step. "
-         f"Counted from Day {PRF_FROM}. It reads only what the driver runs: where a person's session runs the Days, its "
-         "tray stays empty."),
+         sub="on driver runs" + _since(PRF_FROM, ", from Day {day}"), none="none yet: on driver runs only",
+         does="A session with a fresh context reads the pull request once it is open, when a driver runs the step."
+         + _since(PRF_FROM, " Counted from Day {day}.") + " It reads only what a driver runs: where a person's session "
+         "runs the Days, its tray stays empty."),
     dict(key="work", name="Noticed during the work", at="the work", label="Noticed in the work", sub="no gate: a leak",
          does="No gate: a defect someone noticed while working, in a track or the session. A catch by a gate the "
          "Notes do not name is counted here too."),
@@ -52,13 +67,14 @@ PRF_GATES = (
          does="The closing pull request ticks every criterion with its evidence and writes the Day's Notes. A "
          "defect found doing it is caught here."),
     dict(key="rehearsal", name="The close's rehearsal", at="the rehearsal", label="The close's rehearsal",
-         sub="in CI, counted from Day 12",
-         does="Replays the closing branch as its merge into main would, before the merge. Until Day 12 the Notes "
-         "named its catches evidence replay: they sit with the replay after the merge."),
+         sub="in CI" + _since(PRF_SPLIT, ", counted from Day {day}"),
+         does="Replays the closing branch as its merge into main would, before the merge."
+         + _since(PRF_SPLIT, " Until Day {day} the Notes named its catches evidence replay: they sit with the replay "
+                  "after the merge.")),
     dict(key="evidence replay", name="The evidence replay", at="the evidence replay", label="The evidence replay",
          sub="on the closing merge",
-         does="evidence.yml on the closing merge commit, checked before the next step. Before Day 12 it holds the "
-         "rehearsal's catches too."),
+         does="evidence.yml on the closing merge commit, checked before the next step."
+         + _since(PRF_SPLIT, " Before Day {day} it holds the rehearsal's catches too.")),
     dict(key="dashboard", name="The dashboard", at="the dashboard", label="The dashboard",
          sub="seen on the published page", does="A defect seen on the published page, after the Day closed."),
     dict(key="Day review", name="A later Day's review", at="a later Day's review", label="A later Day's review",

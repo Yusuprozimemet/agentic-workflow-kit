@@ -10,7 +10,7 @@ import shutil
 import tempfile
 import unittest
 
-from test_spec_drift import HERE, sd
+from test_spec_drift import HERE, sd, use_project
 
 
 class PlainWordsTest(unittest.TestCase):
@@ -73,15 +73,17 @@ class TestInventoryTest(unittest.TestCase):
         return {g["key"]: g for g in sd.test_inventory(paths, lambda path: self.MODULE)["groups"]}
 
     def test_each_file_counts_in_the_first_group_that_names_it(self):
-        groups = self.inventory(["tests/test_live_cli.py", "dashboard/tests/test_dashboard_gap.py", "tests/test_once.py", "scripts/test_break.py"])
-        self.assertEqual({k: g["tests"] for k, g in groups.items()}, dict(driver=2, live=2, gap=2, tooling=2))
-        self.assertEqual({k: g["files"] for k, g in groups.items()}, dict(driver=1, live=1, gap=1, tooling=1))
+        groups = self.inventory(["dashboard/tests/test_dashboard_gap.py", "tests/test_once.py", "tests/unit/test_deep.py", "scripts/test_break.py"])
+        self.assertEqual({k: g["tests"] for k, g in groups.items()}, dict(project=4, gap=2, tooling=2))
+        self.assertEqual({k: g["files"] for k, g in groups.items()}, dict(project=2, gap=1, tooling=1))
+        # the project's own tests are told from the kit's: the merge graph counts the cited tests against them
+        self.assertEqual({k: g["own"] for k, g in groups.items()}, dict(project=True, gap=False, tooling=False))
 
     def test_a_scripts_test_is_tooling_in_its_folder_and_beside_the_scripts(self):
         # The scripts' tests sit in tooling/tests/<folder>/; two are held beside their scripts (tooling/README.md).
         groups = self.inventory(["tooling/tests/breaks/test_break.py", "tooling/start/test_setup_check.py", "tooling/tests/helper.py"])
         self.assertEqual((groups["tooling"]["files"], groups["tooling"]["tests"]), (2, 4))
-        self.assertEqual(groups["driver"]["files"], 0)
+        self.assertEqual(groups["project"]["files"], 0)
 
     def test_the_guards_tests_in_their_folder_count_as_tooling(self):
         # The guards' tests sit in tooling/tests/guards/ since #337.
@@ -93,13 +95,16 @@ class TestInventoryTest(unittest.TestCase):
         groups = self.inventory(["dashboard/tests/dashboard_page/test_page_cell.py", "dashboard/tests/dashboard_page/page_harness.py"])
         self.assertEqual((groups["tooling"]["files"], groups["tooling"]["tests"]), (1, 2))
 
-    def test_the_drivers_tests_in_its_folder_count_as_driver_and_live(self):
-        # The driver's tests sit in driver/tests/ (repository layout, PR 4).
+    def test_a_project_names_its_own_groups_in_the_project_file_first_match_first(self):
+        # As the driver's would read: its tests sit in driver/tests/, and the live ones run by hand only.
+        use_project(self, dict(test_groups=[["live", r"^(driver/)?tests/test_live_", "Live runs", "By hand only"],
+                                            ["driver", r"^(driver/)?tests/test_[^/]*\.py$", "Driver behaviour", "Every push"]]))
         groups = self.inventory(["driver/tests/test_once.py", "driver/tests/test_live_cli.py", "driver/tests/fake_docker.py"])
-        self.assertEqual({k: g["files"] for k, g in groups.items()}, dict(driver=1, live=1, gap=0, tooling=0))
+        self.assertEqual({k: (g["files"], g["own"]) for k, g in groups.items()},
+                         dict(live=(1, True), driver=(1, True), gap=(0, False), tooling=(0, False)))
 
     def test_only_a_test_method_of_a_class_counts(self):
-        self.assertEqual(self.inventory(["tests/test_x.py"])["driver"]["tests"], 2)
+        self.assertEqual(self.inventory(["tests/test_x.py"])["project"]["tests"], 2)
 
     def test_files_that_are_not_tests_are_left_out_and_the_total_is_the_sum(self):
         out = sd.test_inventory(["tests/helpers.py", "tests/test_a.py", "scripts/test_b.py", "tooling/breaks/break.py"], lambda path: self.MODULE)
@@ -116,7 +121,12 @@ class TestInventoryTest(unittest.TestCase):
 
 
 class UserStoriesTest(unittest.TestCase):
-    KEYS = [a["key"] for a in sd.ABILITIES]
+    # A made-up project's abilities, as its dashboard/config.json would name them (the driver's seven keys).
+    KEYS = ["rehearse", "stop", "loop", "park", "recover", "see", "record"]
+
+    def setUp(self):
+        use_project(self, dict(abilities=[dict(key=k, name=k.title(), role="rail" if k in ("see", "record") else "rung")
+                                          for k in self.KEYS]))
     TEMPLATE = ("As a [type of user], I want [goal or capability], so that [benefit or outcome]. "
                 "Ability: [one of rehearse, stop, loop, park, recover, see, record]")
 
@@ -207,7 +217,15 @@ class UserStoriesTest(unittest.TestCase):
             line = re.search(r"^Ability: \[one of ([^\]]*)\]$", f.read(), re.M)
         if line is None:
             self.skipTest("the pull request template has no Ability: line yet: it arrives with the user story (kit/v3-manifest.md, PR 5)")
-        self.assertEqual(line.group(1).split(", "), self.KEYS)
+        # the kit's own line is a placeholder, and its project file names no ability: a project fills in both
+        named = re.sub(r"<!--.*?-->", "", line.group(1)).strip()
+        self.assertEqual([k for k in named.split(", ") if k], [a["key"] for a in sd.project_config()["ABILITIES"]])
+
+    def test_a_project_that_names_no_ability_has_none_to_miss(self):
+        use_project(self, dict(abilities=[]))
+        data = sd.user_stories([self.pr(1, "## User story\n\nAs the maintainer, I want x, so that y.\nAbility: none\n")], path=os.devnull)
+        self.assertEqual(len(data["problems"]), 0)
+        self.assertEqual((data["abilities"], [r["ability"] for r in data["stories"]]), ([], [None]))
 
     def test_the_backfill_names_known_abilities_and_a_story_where_it_gives_one(self):
         with open(os.path.join(HERE, "..", "page", "user-stories.json"), encoding="utf-8") as f:

@@ -23,10 +23,10 @@ what its tests need to pass and gets the rest of its edits in 5.
 | Part | Files | As is | With changes | Stays |
 |---|---|---|---|---|
 | agents, CI, docs, spec rules | 57 | 7 | 20 | 30 |
-| dashboard/ build, tests, top level | 93 | 67 | 26 | 0 |
+| dashboard/ build, tests, top level | 93 | 60 | 33 | 0 |
 | dashboard/page/ | 50 | 37 | 10 | 3 |
 | tooling/ | 95 | 67 | 23 | 5 |
-| all | 295 | 178 | 79 | 38 |
+| all | 295 | 171 | 86 | 38 |
 
 How it was made, and what it rests on:
 
@@ -66,11 +66,11 @@ Not in the table:
 | `.claude/agents/spec-auditor.md` | `.claude/agents/spec-auditor.md` | with changes | 6 | general: the recheck (:20-25), checks 8 to 14 (:70-164), report sections (:192-204); placeholders back at :30-31, :64; the driver's own at :144, :162 |
 | `.claude/agents/track-reviewer.md` | none | with changes | 6 | new; reads a track's brief and its diff from a fresh context; the driver's own reviewer (:12-15) and `ContractTest` (:57) come out |
 | `.claude/settings.json` | `.claude/settings.json` | as is | 2, 3, 4, 7 | in steps: paths, then four more hooks (session size, publishing counts at a session's start and end, file size), each with its script |
-| `.github/pull_request_template.md` | `.github/pull_request_template.md` | with changes | 5 | general: user story, evidence, where to look, defects, a self-check in five groups; the ability list (:14) and Contract impact (:74-77) become placeholders |
+| `.github/pull_request_template.md` | `.github/pull_request_template.md` | with changes | 5 | general: user story, evidence, where to look, defects, a self-check in five groups; the ability list (:14) and Contract impact (:74-77) are placeholders; it names `pre-push.py`, `brief-check.py`, the track-reviewer, `agent-cases.py` and `close-views.py`, which arrive in 6 and 7 |
 | `.github/workflows/README.md` | `.github/workflows/README.md` | as is | - | identical: nothing to bring |
 | `.github/workflows/dashboard.yml` | `.github/workflows/dashboard.yml` | with changes | 4 | general: the `dashboard-data` header, timeouts; wording at :7 and :34 |
 | `.github/workflows/evidence.yml` | `.github/workflows/evidence.yml` | as is | 2 | paths and a 30-minute timeout |
-| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; in PR 3 also the nine 15-minute timeouts, numpy for the holds' parser and the requirements install before the seen-red run; comments at :48, :177, :279-280; in PR 4 the plan-links job |
+| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; in PR 3 also the nine 15-minute timeouts, numpy for the holds' parser and the requirements install before the seen-red run; comments at :48, :177, :279-280; in PR 4 the plan-links job; in PR 5 "## User story" among the sections a description must have |
 | `.github/workflows/recheck.yml` | none | with changes | 4 | new; re-runs the breaks of criteria in force after each merge; as copied it failed after every merge where the branch holds no rows (`replay-history.py` exits 2 asking for `--since`): the kit's says so in a notice and re-checks nothing until the history is started by hand |
 | `.github/workflows/setup-check.yml` | none | with changes | 7 | new; weekly; :4 points at `docs/kit.md`; needs the secret `SETUP_CHECK_TOKEN` |
 | `.github/workflows/spec-drift-tests.yml` | `.github/workflows/spec-drift-tests.yml` | with changes | 2, 4 | the kit's `starter` job, which the driver removed, stays, with `kit/starter-check.py` reworked for the new page; the dashboard's tests stay in this workflow's required job, as one unittest run, until `tests.yml` arrives; the path filter names the new page, the pipeline and the files the tests read |
@@ -82,7 +82,7 @@ Not in the table:
 | `dashboard/build/demo-data.py` | `scripts/demo-data.py` | with changes | 4, 5 | the kit's, grown; the example project is a driven one: `driver_runs()` (:321-368), the driver's abilities (:211-223) |
 | `dashboard/build/demo_pr_times.py` | none | with changes | 4, 5 | new; the job name "Driver tests, shard 1" (:21) |
 | `dashboard/build/pipeline/__init__.py` | none | as is | 4 | new; puts the pipeline's folders on the path |
-| `dashboard/build/pipeline/build/spec_drift_page.py` | none | with changes | 4, 5 | new; fills the page; `ABILITIES` (:196-204) and `TEST_GROUPS` (:316-326) move to `dashboard/config.json` |
+| `dashboard/build/pipeline/build/spec_drift_page.py` | none | with changes | 4, 5 | new; fills the page; `ABILITIES` (:196-204) is the project file's `abilities`; of `TEST_GROUPS` (:316-326) the project's own are its `test_groups` (`tests/` where it names none) and the kit's two stay in the code; a pull request with no ability is no problem where the project names none |
 | `dashboard/build/pipeline/contract.json` | none | as is | 4 | new; one entry per key of spec-drift.json, checked by `test_data_contract.py` |
 | `dashboard/build/pipeline/counts/spec_drift_metrics.py` | none | with changes | 4, 5 | `SPLIT_FROM = 12`, `PR_LAYERS_FROM = 16` (:732-733) become settings that default to Day 1 |
 | `dashboard/build/pipeline/counts/spec_drift_never_found.py` | none | with changes | 4, 5 | `TRACK_REVIEWER_FROM = 13`, `CATCHABLE_FROM = 16` (:13-14) |
@@ -95,28 +95,28 @@ Not in the table:
 | `dashboard/build/pipeline/counts/spec_drift_view_gel.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_view_gene.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_view_learning.py` | none | as is | 4 | new; one view or count of the page |
-| `dashboard/build/pipeline/counts/spec_drift_view_merge_graph.py` | none | as is | 4 | new; one view or count of the page |
+| `dashboard/build/pipeline/counts/spec_drift_view_merge_graph.py` | none | with changes | 4, 5 | new; one view or count of the page; in PR 5 it counts the tests of the project's own groups (`own_tests`), which the page set beside the tests the criteria name, where the driver's read the `driver` group |
 | `dashboard/build/pipeline/counts/spec_drift_view_needs_attention.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_view_one_day.py` | none | with changes | 4, 5 | `ONE_DAY_FROM`, `ONE_DAY_SPLIT` (:12, :16) |
-| `dashboard/build/pipeline/counts/spec_drift_view_pr_times.py` | none | with changes | 4, 5 | `FROM = 437` (:11), the job name (:14), "rows start at #435" (:29) |
+| `dashboard/build/pipeline/counts/spec_drift_view_pr_times.py` | none | with changes | 4, 5 | `FROM = 437` (:11) is `counted_from.pr_times`; the job pattern (:14) takes any "<name>, shard N" until `tests.yml` names the kit's (7); "rows start at #435" (:29) is gone |
 | `dashboard/build/pipeline/counts/spec_drift_view_proofreading.py` | none | with changes | 4, 5 | `PRF_FROM` (:12) and the Day wording (:29, :40-49, :58-65) |
-| `dashboard/build/pipeline/counts/spec_drift_view_protein.py` | none | with changes | 4, 5 | `RUN_USE` (:15-21) follows the abilities |
+| `dashboard/build/pipeline/counts/spec_drift_view_protein.py` | none | with changes | 4, 5 | `RUN_USE` (:15-21) is each ability's own `run_use` in the project file |
 | `dashboard/build/pipeline/counts/spec_drift_view_reading.py` | none | as is | 4 | new; one view or count of the page |
-| `dashboard/build/pipeline/counts/spec_drift_view_reflex.py` | none | as is | 4 | new; graph 11, the driver's steps: empty, with its reason, where no driver ran (decision 2) |
+| `dashboard/build/pipeline/counts/spec_drift_view_reflex.py` | none | with changes | 4, 5 | new; graph 11, the driver's steps: empty, with its reason, where no driver ran (decision 2); in PR 5 the reason no longer asks for `driver-runs.json`: "no driver has run this project" |
 | `dashboard/build/pipeline/counts/spec_drift_view_rewrites.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_view_rings.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_view_where_ring.py` | none | as is | 4 | new; one view or count of the page |
 | `dashboard/build/pipeline/counts/spec_drift_views.py` | none | as is | 4 | new; one view or count of the page |
-| `dashboard/build/pipeline/sources/spec_drift_common.py` | none | with changes | 4, 5 | `DATA_FILES` (:163-164) requires driver-runs.json: it becomes optional |
-| `dashboard/build/pipeline/sources/spec_drift_data.py` | none | as is | 4 | new; reads the repository for the build |
+| `dashboard/build/pipeline/sources/spec_drift_common.py` | none | with changes | 4, 5 | `project_config()` reads `counted_from`, `abilities` and `test_groups`; `DATA_FILES` (:163-164) keeps driver-runs.json, and `OPTIONAL_DATA` names it as one a project may never hold |
+| `dashboard/build/pipeline/sources/spec_drift_data.py` | none | with changes | 4, 5 | new; reads the repository for the build; in PR 5 a file in `OPTIONAL_DATA` (`driver-runs.json`) is not listed as missing from the data branch |
 | `dashboard/build/pipeline/sources/spec_drift_files.py` | none | as is | 4 | new; reads the repository for the build |
 | `dashboard/build/pipeline/sources/spec_drift_git.py` | none | as is | 4 | new; reads the repository for the build |
 | `dashboard/build/pipeline/sources/spec_drift_handoffs.py` | none | as is | 4 | new; reads the repository for the build |
-| `dashboard/build/pipeline/sources/spec_drift_plan.py` | none | with changes | 4, 5 | `REFERENCE` (:24) is the driver's first commit, `BACKFILL` (:21) its Days 1 to 10 |
+| `dashboard/build/pipeline/sources/spec_drift_plan.py` | none | with changes | 4, 5 | reads the backfill `plan-links.py` names; `REFERENCE` (:24), the driver's first commit, is gone with the `reference` field, which the page never read |
 | `dashboard/build/pipeline/sources/spec_drift_specs.py` | none | as is | 4 | new; reads the repository for the build |
 | `dashboard/build/publish-counts.py` | none | with changes | 4, 5 | new; pushes the counts to `dashboard-data`; it always runs the driver's counter (:41-46), which becomes optional; done in PR 4 for both optional counters: a script that is not there is not run and nothing is said of it; the docstring (:17-19) still describes the driver's log |
 | `dashboard/build/spec-drift.py` | `scripts/spec-drift.py` | with changes | 4, 5 | the kit's 1,776 lines, here 360 over the pipeline; :272 lists `driver/tests/` |
-| `dashboard/config.json` | `spec-drift.config.json` | with changes | 2, 4 | the kit's `spec-drift.config.json` at its new place, with `test_count` (PR 4); `frozen` (:9) stays `[]` |
+| `dashboard/config.json` | `spec-drift.config.json` | with changes | 2, 4, 5 | the kit's `spec-drift.config.json` at its new place, with `test_count` (PR 4); `frozen` (:9) stays `[]`; in PR 5 `counted_from` (`{}`: every count from Day 1) and `abilities` (`[]`); `test_groups` is left out, so `tests/` is the project's one group |
 | `dashboard/page/css/actogram.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/base.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/budget.css` | none | as is | 4 | new; styles of the page |
@@ -141,7 +141,7 @@ Not in the table:
 | `dashboard/page/css/timeline.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/where-ring.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/yardsticks.css` | none | as is | 4 | new; styles of the page |
-| `dashboard/page/file-stations.json` | none | with changes | 4, 5 | the workflow's groups stay; the driver's app groups (:20-21, :30-35, :64-65) and files (:47, :60-61, :68) are replaced |
+| `dashboard/page/file-stations.json` | none | with changes | 4, 5 | the workflow's groups stay; the driver's three app groups (:30-35) are one, `src/`, for a project to rename; `driver/tests/` (:20-21), `test-parallel` (:23) and `docs/trial/` (:47) are out; the rows of tools that arrive in 6 to 8 stay |
 | `dashboard/page/fix-stations.json` | none | stays | - | the driver's fix PRs; the kit ships its own with `"stations": {}` (PR 4) |
 | `dashboard/page/index.html` | `docs/dashboard/index.html` | with changes | 4, 5 | replaces the kit's 325-line page; about 20 spots of the driver's text: the h1 (:46), "The kit" (:52), the ladder (:146, :297), :911, :930, :1231-1262, :1293, :1297, :1354, :1455, the footer (:1466) |
 | `dashboard/page/js/actogram.js` | none | as is | 4 | new; draws from the page's data, with nothing of the driver's |
@@ -168,18 +168,18 @@ Not in the table:
 | `dashboard/page/plain-promises.json` | none | stays | - | plain sentences for the driver's criteria; the kit ships `{}` (PR 4) |
 | `dashboard/page/user-stories.json` | none | stays | - | the driver's PR stories; the kit ships `{}` (PR 4) |
 | `dashboard/tests/__init__.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/dashboard_page/page_harness.py` | none | as is | 4 | new; builds its own fixtures |
+| `dashboard/tests/dashboard_page/page_harness.py` | none | with changes | 4, 5 | new; builds its own fixtures; graph 11's eyebrow (:265) follows the page |
 | `dashboard/tests/dashboard_page/test_page_actogram.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/dashboard_page/test_page_cell.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/dashboard_page/test_page_costs_rings.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/dashboard_page/test_page_draw_theme.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/dashboard_page/test_page_files.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/dashboard_page/test_page_gel_protein.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/dashboard_page/test_page_model.py` | none | as is | 4 | new; builds its own fixtures |
+| `dashboard/tests/dashboard_page/test_page_gel_protein.py` | none | with changes | 4, 5 | new; builds its own fixtures; in PR 5 a test of a project that names no ability |
+| `dashboard/tests/dashboard_page/test_page_model.py` | none | with changes | 4, 5 | new; builds its own fixtures; seven assertions follow the page's words (the baseline, the ladder, the cost row, the style command) |
 | `dashboard/tests/dashboard_page/test_page_one_day.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/dashboard_page/test_page_pr_times.py` | none | with changes | 4, 5 | the fixture's job name (:34) |
+| `dashboard/tests/dashboard_page/test_page_pr_times.py` | none | as is | 4 | new; its fixture's job name (:34) is still read: the job pattern takes any "<name>, shard N" |
 | `dashboard/tests/dashboard_page/test_page_rewrites.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/dashboard_views_common.py` | none | as is | 4 | new; builds its own fixtures |
+| `dashboard/tests/dashboard_views_common.py` | none | with changes | 4, 5 | new; builds its own fixtures; in PR 5 `late()`, which sets a later starting Day for a test, and `run_use` on the protein fixture's abilities |
 | `dashboard/tests/test_build_layout.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_dashboard_css.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_dashboard_files.py` | none | with changes | 4, 5 | uses the real `file-stations.json` (:75); its fixtures name `driver/` (:145) |
@@ -190,7 +190,7 @@ Not in the table:
 | `dashboard/tests/test_demo_data.py` | `scripts/test_demo_data.py` | with changes | 4, 5 | the kit's, grown; loads `driver-runs.py` (:144-165); in PR 4 that comparison is skipped where the counter is not |
 | `dashboard/tests/test_publish_counts.py` | none | with changes | 4, 5 | follows the optional driver counter (:129); in PR 4 a test that an absent counter is not run |
 | `dashboard/tests/test_spec_drift.py` | `scripts/test_spec_drift.py` | as is | 4 | the kit's, split and grown; builds its own repositories |
-| `dashboard/tests/test_spec_drift_data_branch.py` | none | as is | 4 | new; builds its own fixtures |
+| `dashboard/tests/test_spec_drift_data_branch.py` | none | with changes | 4, 5 | new; builds its own fixtures; follows the optional `driver-runs.json` |
 | `dashboard/tests/test_spec_drift_defects.py` | none | with changes | 4, 5 | opens the driver's `specs/agent-cases/` files (:267-272) and pins 16 cases (:288); in PR 4 the case sets are read where they exist and none is pinned; the `(16, 16)` thresholds (:288) wait for 5 |
 | `dashboard/tests/test_spec_drift_evidence.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_freeze.py` | none | as is | 4 | new; builds its own fixtures |
@@ -207,7 +207,7 @@ Not in the table:
 | `dashboard/tests/test_views_actogram.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_budget_rings.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_citations.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_views_gel_protein.py` | none | with changes | 4, 5 | follows the abilities |
+| `dashboard/tests/test_views_gel_protein.py` | none | as is | 4 | new; follows the abilities through the fixture in `dashboard_views_common.py` |
 | `dashboard/tests/test_views_gene.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_learning.py` | none | as is | 4 | new; opens `specs/fixes.json` and the day specs (:244-254): passes unchanged on the kit's empty record |
 | `dashboard/tests/test_views_merge.py` | none | as is | 4 | new; builds its own fixtures |
@@ -216,7 +216,7 @@ Not in the table:
 | `dashboard/tests/test_views_pr_times.py` | none | with changes | 4, 5, 7 | reads `tests.yml` for the driver's job (:173-178); rows numbered from 437; in PR 4 the two tests that read `tests.yml` and `pr-times.py` are skipped until those arrive (7) |
 | `dashboard/tests/test_views_proofreading.py` | none | with changes | 4, 5 | follows the Day wording |
 | `dashboard/tests/test_views_recount.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_views_reflex.py` | none | as is | 4 | new; follows graph 11 (decision 2) |
+| `dashboard/tests/test_views_reflex.py` | none | with changes | 4, 5 | new; follows graph 11 (decision 2) and its reason where no driver ran |
 | `dashboard/tests/test_views_rewrites.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_ring_reading.py` | none | as is | 4 | new; builds its own fixtures |
 | `docs/architecture.md` | `docs/architecture.md` | with changes | 8 | general: the new tools, `dashboard-data` (:371); fixed at :320, :350, :371, :376-387 |
@@ -256,7 +256,7 @@ Not in the table:
 | `tooling/gates/criteria-wording.py` | `scripts/criteria-wording.py` | as is | 2 | paths only |
 | `tooling/gates/invariants.py` | `scripts/invariants.py` | as is | 3 | the kit's, grown: freezes from ticked `hold` criteria, moved frozen paths |
 | `tooling/gates/lost-asserts.py` | none | as is | 3 | new; warns on a removed test or assert, never fails |
-| `tooling/gates/plan-links.py` | none | with changes | 4, 5 | new; checks `Plan:` lines against `specs/plan/promises.json`; `PLAN_LINES_FROM` (:51-52) is 1, `BACKFILL_DAYS` the Days before it (none), and the backfill file (:160) is read only where there is such a Day; whether the threshold moves to `dashboard/config.json` with the others is settled in 5 |
+| `tooling/gates/plan-links.py` | none | with changes | 4, 5 | new; checks `Plan:` lines against `specs/plan/promises.json`; `PLAN_LINES_FROM` (:51-52) is the project file's `counted_from.plan_lines`, Day 1 where it names none; the backfill is named after the Days before it (`links-days-01-NN.json`) and read only where there is such a Day |
 | `tooling/gates/pr-names.py` | `scripts/pr-names.py` | as is | 2 | paths only |
 | `tooling/gates/pre-push.py` | none | with changes | 7 | new; runs every CI check locally; `RULE_TESTS` (:63-64), the "Tests" line, ruff and `--runner unittest` are the driver's, and its lines must match the kit's workflows |
 | `tooling/gates/service-wiring.py` | `scripts/service-wiring.py` | as is | 2 | paths only |
@@ -299,7 +299,7 @@ Not in the table:
 | `tooling/tests/gates/test_diff_limit.py` | `scripts/test_diff_limit.py` | as is | 2 | paths only |
 | `tooling/tests/gates/test_invariants.py` | `scripts/test_invariants.py` | as is | 3 | follows `invariants.py` |
 | `tooling/tests/gates/test_lost_asserts.py` | none | as is | 3 | follows `lost-asserts.py` |
-| `tooling/tests/gates/test_plan_links.py` | none | with changes | 4 | follows `plan-links.py`: the driver's tests run on a scratch project that sets Day 11 and writes the backfill (:42); two more classes hold the kit's Day 1 and the repository's own run |
+| `tooling/tests/gates/test_plan_links.py` | none | with changes | 4, 5 | follows `plan-links.py`: the driver's tests run on a scratch project that sets Day 11 and writes the backfill (:42); two more classes hold the kit's Day 1 and the repository's own run; in PR 5 the project file's `counted_from.plan_lines` and the backfill's name |
 | `tooling/tests/gates/test_pr_names.py` | `scripts/test_pr_names.py` | as is | 2 | paths only |
 | `tooling/tests/gates/test_pre_push.py` | none | with changes | 7 | follows `pre-push.py`: the driver's parts at :48-49, :145-153, :165, :269-320 |
 | `tooling/tests/gates/test_service_wiring.py` | `scripts/test_service_wiring.py` | as is | 2 | paths only |

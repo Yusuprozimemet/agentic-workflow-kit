@@ -9,12 +9,24 @@ import math
 import os
 import re
 import sys
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 SCRIPTS = os.path.join(ROOT, "dashboard", "build")
 sys.path.insert(0, SCRIPTS)
 import pipeline  # importing it puts the pipeline's three folders on the path
 from spec_drift_common import page_script, page_style  # noqa: F401  (for the tests that read the page's script and style)
+
+
+def late(test, **starts):
+    """For a test whose made-up project took a rule up after its first Days, as the driver did: sets the Day (or pull
+    request) each named count starts at, on every pipeline module that holds the name, until the test ends. The kit's
+    own counts start at 1 (dashboard/config.json, `counted_from`)."""
+    for name, value in starts.items():
+        held = [m for k, m in sorted(sys.modules.items()) if k.startswith("spec_drift_") and hasattr(m, name)]
+        assert held, name
+        for m in held:
+            test.enterContext(mock.patch.object(m, name, value))
 
 
 def load(name, file):
@@ -384,8 +396,9 @@ def prt_data():
         "recover": "Recovers",
         "see": "Sees",
     }
-    abilities = [
-        {"key": k, "name": v, "role": "rail" if k == "see" else "rung"} for k, v in names.items()
+    abilities = [  # each names its own use in a run, as dashboard/config.json's `abilities` do: "rehearse" has none
+        {"key": k, "name": v, "role": "rail" if k == "see" else "rung", "run_use": k if k in ("stop", "loop", "park", "recover") else "uncounted"}
+        for k, v in names.items()
     ]
 
     def crit(cid, abilities, state, **more):

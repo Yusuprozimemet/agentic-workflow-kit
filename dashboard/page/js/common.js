@@ -53,8 +53,8 @@ const PIPE = [
     { names: ["seen-red.py"], pile: "seen red", does: "Runs the branch's new tests on main's code: they must fail, for the reason the spec gives." },
     { names: ["break.py"], pile: "break on purpose", does: "Breaks the code on purpose and runs the check twice with the break in, then puts the bytes back. A test that still passes would not catch a real failure. With --record it writes the break into the Day's record, specs/breaks/day-NN.json." },
     { names: ["break-lines.py"], nc: true, does: "Prints the pull request's manifest: and broken: lines from the Day's break record, so they are copied, never retyped." },
-    { names: ["ruff"], nc: true, does: "ruff check and ruff format --check: fails on unformatted code, never rewrites it." },
-    { names: ["test-parallel.py"], nc: true, does: "The whole of tests/, one file per process, the failures printed whole." },
+    { names: ["The style command"], nc: true, does: "The project's check-only style command: fails on unformatted code, never rewrites it." },
+    { names: ["The project's tests"], nc: true, does: "The project's own test command, run whole before the push." },
     { names: ["pr-names.py"], nc: true, does: "The branch, title and commit names agree with the Day and track." },
     { names: ["check-links.py"], nc: true, does: "Every link in a Markdown file touched resolves." },
     { names: ["Diff review"], subs: ["the main session"], pile: "review", does: "The main session reads the implementer's diff before it runs the checks, breaks the code and commits: a defect it finds there is caught here." },
@@ -65,26 +65,26 @@ const PIPE = [
     { names: ["relabel.py + defect-rater"], relabel: true, does: "A reader who did not write the Day tags its defects blind; each disagreement is decided in the closing pull request." },
     { names: ["break-lines.py --spec"], nc: true, does: "Checks the spec's broken: lines against the Day's break record: every line has its entry, and no two breaks share a name." }] },
   { name: "CI on every pull request", gates: [
-    { names: ["A required check failed"], pile: "CI", subs: ["counted from Day 16"], does: "A defect a failed required check showed on the open pull request, from Day 16 (found: CI)." },
-    { names: ["The driver's reviewer"], pile: "driver reviewer", subs: ["on driver runs, from Day 16"], does: "A defect the driver's reviewer named on the pull request it read, from Day 16 (found: driver reviewer)." },
+    { names: ["A required check failed"], pile: "CI", does: "A defect a failed required check showed on the open pull request (found: CI)." },
+    { names: ["The driver's reviewer"], pile: "driver reviewer", subs: ["on driver runs"], does: "A defect a driver's reviewer named on the pull request it read, where a driver runs the project (found: driver reviewer)." },
     { names: ["Description uses the template"], inPr: true, does: "The pull request's description has the template's sections." },
     { names: ["Diff stays reviewable"], subs: ["400 lines"], inPr: true, does: "No pull request over 400 changed lines; an Oversized: line turns the failure into a warning." },
     { names: ["Frozen files stay unedited"], inPr: true, does: "Files a Day froze are not edited, and the Verify lists of the holds in force do not change." },
     { names: ["Criteria keep their wording"], inPr: true, does: "A merged criterion's words do not change under it." },
     { names: ["Replaces: lines are real"], inPr: true, does: "A Replaces: line names an earlier criterion that exists." },
     { names: ["Plan links quote the plan"], inPr: true, does: "plan-links.py again, in CI." },
-    { names: ["Branch, title, commits and Jira keys agree"], inPr: true, does: "pr-names.py again, in CI, with the Jira keys." },
+    { names: ["Branch, title and commits agree"], inPr: true, does: "pr-names.py again, in CI, with the tracker's keys where the project has a tracker." },
     { names: ["Track tests seen red"], inPr: true, does: "Re-runs each new criterion's test on main's code, when TRACK_RED_RUNNER is set." },
-    { names: ["Style check"], inPr: true, does: "ruff again, in CI." },
-    { names: ["Compose and Prometheus"], kit: true, subs: ["applies when the project has services"], does: "Every service is wired into compose and Prometheus. It came with the kit and applies when the project has services; this one has none, so there is nothing for it to check here." },
-    { names: ["Tests"], ci: "Tests", does: "tests.yml: the whole suite, in four jobs at once, on Linux." },
+    { names: ["Style check"], inPr: true, does: "The style command again, in CI." },
+    { names: ["Compose and Prometheus"], kit: true, subs: ["applies when the project has services"], does: "Every service is wired into compose and Prometheus. It applies when the project has services; with none, there is nothing for it to check." },
+    { names: ["Tests"], ci: "Tests", does: "tests.yml: the project's whole suite, on Linux." },
     { names: ["Track breaks"], ci: "Track breaks", does: "track-breaks.yml: replays the pull request's broken: lines, and the Day's earlier tracks', on Linux on the merge commit; on every pull request, each closed Day's in-force break must still apply, and runs when the change touches it." },
     { names: ["Dashboard tests"], ci: "Dashboard metric tests", does: "spec-drift-tests.yml: drift and gap move when they should, and token counts hold on Windows." },
-    { names: ["close-evidence --rehearse"], ci: "Evidence replay", pile: "rehearsal", subs: ["the closing PR, counted from Day 12"], does: "On the closing pull request only: replays the closing branch as its merge into main would, before the merge, locally and in CI (\"A closed day's evidence replays\"). Until Day 12 the Notes named its catches evidence replay: they sit with the replay after the merge." }] },
+    { names: ["close-evidence --rehearse"], ci: "Evidence replay", pile: "rehearsal", subs: ["the closing PR"], does: "On the closing pull request only: replays the closing branch as its merge into main would, before the merge, locally and in CI (\"A closed day's evidence replays\")." }] },
   { name: "You", gates: [
     { names: ["Your merge"], merged: true, does: "main is protected: nothing lands without the checks passing and the maintainer's merge, the spec change, each track and the close alike." }] },
   { name: "After the merge", gates: [
-    { names: ["Evidence replay"], pile: "evidence replay", subs: ["before Day 12, the rehearsal too"], does: "evidence.yml on the closing merge commit, checked with gh run view --exit-status before the next step." },
+    { names: ["Evidence replay"], pile: "evidence replay", does: "evidence.yml on the closing merge commit, checked with gh run view --exit-status before the next step." },
     { names: ["Dashboard"], pile: "dashboard", does: "A defect seen on the published page, after the Day closed." },
     { names: ["Day NN review"], pile: "Day review", subs: ["a later Day reads it"], does: "A defect a later Day found in a closed Day's work." },
     { names: ["Re-check history"], nc: true, does: "recheck.yml: after every merge, re-checks the merges with no Linux row." }] },
@@ -92,18 +92,18 @@ const PIPE = [
 const HOOKS = { name: "Hooks, in every stage", gates: [
   { names: ["step-guard"], guard: "step-guard", does: "After a short \"merged\", refuses subagents, edits, branches, commits, pushes and pull requests until a new session." },
   { names: ["read-guard"], guard: "read-guard", does: "Refuses a whole-file Read of a file over 8,000 bytes, and names its size." },
-  { names: ["auditor-guard"], guard: "auditor-guard", does: "Keeps the six auditors with Bash read-only: blocks git writes and gh commands that are not reads, and checks the repository at their stop." },
+  { names: ["auditor-guard"], guard: "auditor-guard", does: "Keeps the auditors with Bash read-only: blocks git writes and gh commands that are not reads, and checks the repository at their stop." },
   { names: ["cap-output"], subs: ["trims, never refuses"], nc: true, does: "Cuts Bash output over 8,000 characters to its head and tail. It trims; it does not refuse." }] };
 const PHASE_END = { name: "End of a phase", gates: [
   { names: ["plan-auditor"], subs: ["after a phase's last close"], nc: true, does: "On fresh main after a phase's last closing pull request merged: what did the phase change that the next one must know? Its catches sit in the auditors' tray at the top: the Notes do not say which auditor." },
-  { names: ["security-ops-auditor", "agentic-engineering-auditor", "architecture-auditor"], subs: ["after Phase 3's close", "", ""], nc: true,
+  { names: ["security-ops-auditor", "agentic-engineering-auditor", "architecture-auditor"], subs: ["after the last phase's close", "", ""], nc: true,
     does: "Once, after the closing pull request of the last phase plan.md names: can the workflow take more autonomy safely, what does it show about agents, do its gates hold? Each from a fresh context." }] };
 const CAUSES = ["spec", "process", "implementation", "environment", "other"];
 const KINDS = { origin: "the first commit", spec: "spec", code: "code", close: "a Day's close", other: "other" };
 // "Needs attention": the graphs a line can name, by the title each carries on the page; the mark of each group and
 // what a mark says under a Day; and how many ids a line prints before it folds the rest.
 const NEEDS_TITLES = { rdg: "How far to the next stop?", gel: "Is it meeting what the plan judges it on?",
-  prt: "What can the driver do, and can I rely on it?", gene: "Does the plan reach proved code?",
+  prt: "What can it do, and can I rely on it?", gene: "Does the plan reach proved code?",
   g12: "Do the specs follow the plan?", mrg: "Does the code still pass the spec?" };
 const NEEDS_GROUP_MARK = { broken: "bad", repair: "rep", waiting: "hnd", never: "unp", expected: "exp" };
 const NEEDS_MARKS = { bad: "broken", rep: "to repair", due: "due, and no criterion names it", hnd: "waiting for you", unp: "holds, never proved",

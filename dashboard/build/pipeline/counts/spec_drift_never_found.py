@@ -5,13 +5,16 @@ specs/agent-cases/<agent>.json, at each merge that changed them. spec-drift.py a
 import collections
 import json
 
+from spec_drift_common import COUNTED_FROM
 from spec_drift_git import at_commits, moment
 from spec_drift_metrics import EARLY, LAYER_RANK, found_stage, found_tag
 
 CASE_AGENTS = (("spec-auditor", "auditor"), ("track-reviewer", "track-reviewer"))  # the agent, and its stage
 CASES_DIR = "specs/agent-cases/"
-TRACK_REVIEWER_FROM = 13
-CATCHABLE_FROM = 16
+# The first Day whose tracks the track-reviewer read, and the first whose Defect lines carry catchable: (the
+# project's, `counted_from` in dashboard/config.json; Day 1 unless it says).
+TRACK_REVIEWER_FROM = COUNTED_FROM["track_reviewer"]
+CATCHABLE_FROM = COUNTED_FROM["catchable"]
 
 
 def wilson(k, n, z=1.96):

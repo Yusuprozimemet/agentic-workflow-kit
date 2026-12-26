@@ -14,9 +14,9 @@ branch has none), so the page's rebuild is asked for on `main`; the build reads 
 branch (dashboard/build/spec-drift.py, data_branch). Nothing commits them to `main`: the branch is their only
 store, and a count starts from what it holds.
 
-Where a driver runs the project, its run log sits beside run-steps.py on this machine too, so the count also runs
-tooling/counts/driver-runs.py and pushes driver-runs.json as a sixth file (none while there is no log).
-It runs tooling/counts/pr-times.py too, which times each merged pull request from the same transcripts
+Where a driver runs the project and brings its counter, tooling/counts/driver-runs.py, the count runs it too and
+pushes driver-runs.json as a sixth file; a project without that script gets no such file, and the page draws no
+step of a driver. It runs tooling/counts/pr-times.py too, where the project has it, which times each merged pull request from the same transcripts
 and GitHub's runs, and pushes pr-times.json as a seventh; when that count fails (no gh, no network) the
 branch keeps its last one. The re-check job in CI (recheck.yml) pushes replay-history.json to the same branch with --put. Each
 push keeps the files it does not write, and a push rejected because another one landed first is

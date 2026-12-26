@@ -12,7 +12,9 @@ from spec_drift_common import (
     BREAK_NONE,
     CITED_PR,
     COMMAND,
+    CONFIG,
     FINISHED,
+    OWN_TESTS,
     PAGE,
     PLACEHOLDERS,
     page_script,
@@ -195,15 +197,11 @@ def attach_plain(index, path=None):
         row["plain_source"] = "written" if ok else "first sentence"
 
 
-ABILITIES = (
-    dict(key="rehearse", name="Shows what it would do", role="rung"),
-    dict(key="stop", name="Can be stopped, from anywhere", role="rung"),
-    dict(key="loop", name="Works through the night", role="rung"),
-    dict(key="park", name="Asks only when it must", role="rung"),
-    dict(key="recover", name="Picks itself up after a crash", role="rung"),
-    dict(key="see", name="Shows the world what still works", role="rail"),
-    dict(key="record", name="Proves every claim", role="rail"),
-)
+# What the project's product can do for the person using it, as a pull request's Ability: line names it: the
+# project's own list (dashboard/config.json, `abilities`), empty until it names one. Each has a key, a name, a role
+# ("rung", needed to climb a level, or "rail", needed at every level) and, where a driver's run log shows it in use,
+# a run_use: "loop", "park", "recover" or "stop".
+ABILITIES = CONFIG["ABILITIES"]
 STORY_TEMPLATE = re.compile(r"As an? \[type of user\],? I want \[goal or capability\],? so that \[benefit or outcome\]\.?")
 
 
@@ -288,7 +286,7 @@ def user_stories(prs, path=None):
             ability_source = "missing"
         if story_source == "missing":
             problems.append(f"#{number} has no user story")
-        if ability_source == "missing":
+        if ability_source == "missing" and keys:  # a project that names no ability has none to miss
             problems.append(f"#{number} names no ability: add an Ability: line or an entry in "
                             "dashboard/page/user-stories.json")
         named = dict(headRefName=p.get("headRefName") or "", title=p.get("title") or "")
@@ -311,17 +309,14 @@ def attach_abilities(index, stories):
         row["abilities"] = sorted(dict.fromkeys(keys), key=lambda k: -keys.count(k))
 
 
-# What runs each test file, first match wins: tests.yml runs tests/ on every push and pull request, where
-# the live modules skip without DRIVER_LIVE_CLI; spec-drift-tests.yml runs tooling/tests/**/test_*.py and the
-# two held beside their scripts (tooling/test_*.py, tooling/start/test_*.py).
-TEST_GROUPS = (
-    ("live", r"^(driver/)?tests/test_live_", "Live runs against real Claude",
-     "By hand only: skipped in CI, which has no login or budget"),
-    ("gap", r"^dashboard/tests/test_dashboard_gap\.py$", "The dashboard's gap numbers", "Every push and pull request"),
-    ("driver", r"^(driver/)?tests/test_[^/]*\.py$", "Driver behaviour", "Every push and pull request"),
+# What runs each test file, first match wins, as [key, pattern, label, when]: the project's own groups first
+# (dashboard/config.json, `test_groups`; with none named, tests/ as one group), then the kit's two, which
+# spec-drift-tests.yml runs: the dashboard's gap numbers, and tooling/tests/**/test_*.py with the dashboard's tests.
+KIT_TESTS = (
+    ("gap", r"^dashboard/tests/test_dashboard_gap\.py$", "The dashboard's gap numbers",
+     "On pull requests that touch the dashboard or a file its tests read (spec-drift-tests.yml)"),
     ("tooling", r"^(scripts/(tests/)?|tooling/(tests/)?([^/]+/)?|dashboard/tests/(dashboard_page/)?)test_[^/]*\.py$", "Project tooling",
-     "The scripts' tests on pull requests that touch a script or a file they read (spec-drift-tests.yml), "
-     "the dashboard's on every push and pull request (tests.yml)"),
+     "On pull requests that touch a script, the dashboard or a file their tests read (spec-drift-tests.yml)"),
 )
 
 
@@ -336,12 +331,14 @@ def count_tests(source):
 
 
 def test_inventory(paths, read):
-    """The tests on main by what runs them: each file counted once, in the first of TEST_GROUPS that
-    names it. `read` gives a path's text; a module that does not parse is named, not counted."""
-    groups = {key: dict(key=key, label=label, when=when, files=0, tests=0) for key, _, label, when in TEST_GROUPS}
+    """The tests on main by what runs them: each file counted once, in the first group that names it, the
+    project's own before the kit's two. `read` gives a path's text; a module that does not parse is named, not
+    counted. `own` marks the groups that test the project's product."""
+    named = (*OWN_TESTS, *KIT_TESTS)
+    groups = {key: dict(key=key, label=label, when=when, files=0, tests=0) for key, _, label, when in named}
     unreadable = []
     for path in sorted(paths):
-        key = next((k for k, pattern, _, _ in TEST_GROUPS if re.search(pattern, path)), None)
+        key = next((k for k, pattern, _, _ in named if re.search(pattern, path)), None)
         if key is None:
             continue
         count = count_tests(read(path))
@@ -350,8 +347,8 @@ def test_inventory(paths, read):
             continue
         groups[key]["files"] += 1
         groups[key]["tests"] += count
-    # In the order a reader meets them: what the driver does first.
-    ordered = [groups[k] for k in ("driver", "live", "gap", "tooling")]
+    # In the order a reader meets them: what the project's product does first.
+    ordered = [dict(groups[k], own=k in [g[0] for g in OWN_TESTS]) for k, *_ in named]
     return dict(groups=ordered, total=sum(g["tests"] for g in ordered), unreadable=unreadable)
 
 

@@ -42,9 +42,25 @@ CI_PROPERTY = re.compile(r"-D([\w.-]+)=true\b")
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, os.pardir, "config.json")
 
 
+# What a count starts at, where the project's Days did not always record it (`counted_from`): a Day each, and for
+# pr_times a pull request. A new project records all of it from Day 1; one that took a rule up after closing Days
+# names the first Day that carries it, since closed specs are not edited.
+#   rehearsal       the first Day whose close has a rehearsal and a replay apart: before it, evidence replay named both
+#   pr_checks       the first Day whose Defect lines may say found: CI or found: driver reviewer
+#   track_reviewer  the first Day whose tracks the track-reviewer read
+#   catchable       the first Day whose Defect lines carry catchable:
+#   defect_step     the first Day whose Defect lines carry at:
+#   pr_times        the first pull request whose step times enter the medians
+#   plan_lines      the first Day whose criteria carry a Plan: line (tooling/gates/plan-links.py reads it too)
+FROM_KEYS = ("rehearsal", "pr_checks", "track_reviewer", "catchable", "defect_step", "pr_times", "plan_lines")
+# The tests that are the project's own, where it names no group of its own (`test_groups`): one group, of tests/.
+TESTS_FOLDER = [["project", r"^tests/(.*/)?test_[^/]*\.py$", "The project's own tests", "When the project's CI runs them"]]
+
+
 def project_config(path=CONFIG_FILE):
     """The project file's values by the names this script reads them under; with no file, or no
-    field, nothing is renamed, moved or a service's, Verify reads from the root, and no infra."""
+    field, nothing is renamed, moved or a service's, Verify reads from the root, no infra, every
+    count starts at Day 1 (and pull request 1), no ability is named and the project's tests are tests/."""
     try:
         with open(path, encoding="utf-8") as f:
             c = json.load(f)
@@ -57,10 +73,16 @@ def project_config(path=CONFIG_FILE):
                 SERVICE=c.get("services", {}),
                 OWN_PACKAGE=re.compile(rf"(?:^|/)src/main/java/{re.escape(root.replace('.', '/'))}/([a-z]+)/"),
                 IMPORT=re.compile(rf"^import\s+(?:static\s+)?{re.escape(root)}\.([a-z]+)\.", re.M),
-                INFRA_WORKFLOW=c.get("infra_workflow", ""))
+                INFRA_WORKFLOW=c.get("infra_workflow", ""),
+                COUNTED_FROM={k: int((c.get("counted_from") or {}).get(k, 1)) for k in FROM_KEYS},
+                ABILITIES=tuple(dict(key=a["key"], name=a.get("name", a["key"]), role=a.get("role", "rung"),
+                                     run_use=a.get("run_use", "uncounted")) for a in c.get("abilities", [])),
+                OWN_TESTS=tuple(tuple(g) for g in c.get("test_groups", TESTS_FOLDER)))
 
 
 CONFIG = project_config()
+COUNTED_FROM = CONFIG["COUNTED_FROM"]
+OWN_TESTS = CONFIG["OWN_TESTS"]
 # Tests that moved to a class of another stem, which moves() cannot tell by name: the PR that
 # completed the move, and (old, new). Both kept every test method's name.
 RENAMED = CONFIG["RENAMED"]
@@ -154,7 +176,7 @@ def page_script_file():
             os.remove(tmp)
     return path
 
-# What the page cannot compute from git and GitHub: the sessions' counts and the driver's, from the
+# What the page cannot compute from git and GitHub: the sessions' counts and, where one runs the project, a driver's, from the
 # maintainer's machine (dashboard/build/publish-counts.py), and the re-check rows (recheck.yml). Machines push
 # them to a branch of their own and nothing commits them to main: the page reads them there, and says
 # so when the branch or a file on it is missing, rather than draw what an older copy held.
@@ -162,6 +184,9 @@ DATA_BRANCH = "dashboard-data"
 DATA_FOLDER = "docs/dashboard"
 DATA_FILES = ("token-usage.json", "refusals.json", "gates.json", "sessions.json", "counted.json",
               "driver-runs.json", "replay-history.json", "pr-times.json")
+# The ones a project may never hold, so that the page does not report them as missing: the driver's count is
+# written only where a driver runs the project (tooling/counts/driver-runs.py is the driver's own).
+OPTIONAL_DATA = ("driver-runs.json",)
 DATA = dict(commit=None, at=None, held=())  # data_branch() fills it; until then every file reads as absent
 # What git said about each merge, kept between runs: every call cached here names commits only by
 # SHA, so its output never changes. Keyed on this script's text too, so a change here starts over.

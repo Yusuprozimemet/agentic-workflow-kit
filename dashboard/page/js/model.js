@@ -221,7 +221,7 @@ function model(DATA) {
         spark: cols.map((day, i) => { const v = r.values.find(x => x.day === day); return v && v.value != null ? { day, x: cols.length > 1 ? i / (cols.length - 1) : 0.5, y: at(v.value) } : null; }).filter(Boolean),
         now: show(r, last.value), day: last.day, avgText: lastAvg ? show(fine, lastAvg.value) : "–",
         t: `${r.name}: ${show(r, last.value)} on Day ${last.day}`,
-        b: [`Every Day between ${show(r, lo)} and ${show(r, hi)}${lastAvg ? `, average so far ${show(fine, lastAvg.value)}` : ""}${r.baseline != null ? `; the kit with a person driving every step: ${show(r, r.baseline)}` : "; no kit figure to compare"}.`
+        b: [`Every Day between ${show(r, lo)} and ${show(r, hi)}${lastAvg ? `, average so far ${show(fine, lastAvg.value)}` : ""}${r.baseline != null ? `; the plan's baseline: ${show(r, r.baseline)}` : "; the plan records no baseline"}.`
           + (cmp ? ` The last Day was ${cmp} than the average.` : "")] };
     };
     const rows = all.filter(has).map(r => {
@@ -240,21 +240,20 @@ function model(DATA) {
         return { day, value: v.value, text: show(r, v.value), h: v.value ? Math.max(0.06, v.value / max) : 0.03, over,
           t: `${r.name} · Day ${day}: ${show(r, v.value)}` + (r.baseline != null ? `${over ? ", above" : ", within"} the baseline of ${show(r, r.baseline)}` : ""), b: [v.text || ""] };
       });
-      // The cost row's count changed at Day 7 (outside work counted until then): the row says so, and graph 8's columns by Day have the split.
-      return { key: r.key, name: r.name, foot: r.key === "cost" ? "Days 1 to 6 count every pull request merged since the last count, outside work included; from Day 7 on, each Day counts its own only. The two halves of the row do not compare; graph 8, with a column for each Day, has the split." : null,
+      return { key: r.key, name: r.name, foot: null,
         cells, line: r.baseline != null ? r.baseline / max : null, base: r.baseline != null ? show(r, r.baseline) : "",
         over: cells.filter(c => c.over).length, n: vals.length, last: vals[vals.length - 1],
-        note: r.baseline != null ? `kit's baseline: ${show(r, r.baseline)}` : `no baseline${YARD_HINT[r.key] ? `; ${YARD_HINT[r.key]}` : ""}`, show: v => show(r, v),
+        note: r.baseline != null ? `baseline: ${show(r, r.baseline)}` : `no baseline${YARD_HINT[r.key] ? `; ${YARD_HINT[r.key]}` : ""}`, show: v => show(r, v),
         avg, avgNote: lastAvg ? `average so far: ${lastAvg.text}${noun ? ` over every ${noun}` : ""}` : "", bullet: bullet(r, vals, lastAvg, fine) };
     });
     const waiting = all.filter(r => !has(r)).map(r => ({ name: r.name, why: (((r.values || []).filter(v => v.text).pop() || {}).text || "nothing is counted yet").replace(/^none(?: yet)?[:,]\s*/i, "") }));
     const based = rows.filter(r => r.line != null);
     return { cols, rows: rows.map(({ show: _, last: __, ...r }) => r), waiting,
-      read: { t: !rows.length ? "No yardstick is counted yet" : based.length ? "Above the kit's baseline " + based.map((r, i) => `${i ? "and " : ""}on ${r.over} of ${plural(r.n, "Day", "Days")} for ${r.key}`).join(", ")
+      read: { t: !rows.length ? "No yardstick is counted yet" : based.length ? "Above the plan's baseline " + based.map((r, i) => `${i ? "and " : ""}on ${r.over} of ${plural(r.n, "Day", "Days")} for ${r.key}`).join(", ")
           : `${plural(rows.length, "yardstick", "yardsticks")}, counted at each Day's close`,
-        b: [based.map(r => `${r.name}: ${r.show(r.last.value)} on Day ${r.last.day}, against ${r.base} with a person driving every step.`).join(" ")
+        b: [based.map(r => `${r.name}: ${r.show(r.last.value)} on Day ${r.last.day}, against the plan's baseline of ${r.base}.`).join(" ")
           + ((Y.problems || []).length ? ` ${plural(Y.problems.length, "cell", "cells")} could not be read.` : "")].filter(s => s.trim()) },
-      table: { head: ["Yardstick", "Kit's baseline", ...cols.map(d => `Day ${d}`), "Average so far"], rows: rows.map(r => [r.name, r.base, ...r.cells.map(c => c.value == null ? "" : c.text), r.avgNote]) } };
+      table: { head: ["Yardstick", "Baseline", ...cols.map(d => `Day ${d}`), "Average so far"], rows: rows.map(r => [r.name, r.base, ...r.cells.map(c => c.value == null ? "" : c.text), r.avgNote]) } };
   }
 
   /* Graph 1: how far to the next stop. One column per merge, then the tracks of the open day that are specified and
@@ -312,16 +311,16 @@ function model(DATA) {
     const counted2 = typeof L2.run === "number" && typeof L2.of === "number";
     // Each level card says who holds the wheel: `who` pairs a person ("maintainer" or "driver") with what they do.
     const lv0 = { lv: "Level 0", name: "The maintainer starts each step and merges", who: [["maintainer", "starts"], ["maintainer", "merges"]] };
-    const lv1 = { lv: "Level 1", name: "The driver starts each step", who: [["driver", "starts"], ["maintainer", "merges"]] };
-    const lv2 = { lv: "Level 2", name: "The driver merges", who: [["driver", "starts"], ["driver", "merges"]], need: "15 pull requests in a row with no change asked." };
+    const lv1 = { lv: "Level 1", name: "A driver starts each step", who: [["driver", "starts"], ["maintainer", "merges"]] };
+    const lv2 = { lv: "Level 2", name: "The driver merges", who: [["driver", "starts"], ["driver", "merges"]], need: "Pull requests in a row with no change asked, as many as the plan sets." };
     const rung2 = counted2 ? { ...lv2, cls: "", state: `${L2.run} of ${L2.of} in a row`, run: L2.run, of: L2.of } : { ...lv2, cls: "wait", state: "Not counted yet" };
     const rung3 = { lv: "Level 3", name: "Phases chain", who: [["driver", "runs whole phases"]], need: "One whole phase at level 2 with no escape.",
       cls: "wait", state: counted2 ? "Waits on level 2" : "Not counted yet" };
     const ladder = Array.isArray(steps) && steps.length ? [
-      { ...lv0, cls: "", state: "Passed at the Day 8 trial" },
-      { ...lv1, cls: "now", state: `Where the trial's project is: ${plural(steps.length, "step", "steps")} run` },
+      { ...lv0, cls: "", state: "Passed" },
+      { ...lv1, cls: "now", state: `Where the project is: ${plural(steps.length, "step", "steps")} run` },
       rung2, rung3]
-      : [{ ...lv0, cls: "now", state: "Where the project is" }, { ...lv1, cls: "", state: "Enters at the Day 8 trial" }, rung2, rung3];
+      : [{ ...lv0, cls: "now", state: "Where the project is" }, { ...lv1, cls: "", state: "When a driver runs the project" }, rung2, rung3];
     const ticks = [], every = pMax > 120 ? 40 : 20;
     for (let t = 0; t <= pMax; t += every) ticks.push({ label: String(t), y: 1 - t / pMax });
     return { merges, ahead: aheadOut, unknown, stop, pMax, hMax, ticks, bands, barTicks: [{ label: String(hMax / 2), h: 0.5 }, { label: String(hMax), h: 1 }],
@@ -953,7 +952,7 @@ function model(DATA) {
     return [!I.latest && !(I.runs || []).length && ["Infrastructure checks", "no run is recorded, so nothing is drawn."],
       !DATA.deployment && ["The live deployment", "no run is recorded, so nothing is drawn."],
       ...((yard.waiting || []).map(w => [w.name, `${w.why}.`])),
-      !steps && ["Whether it runs without a person", "the driver's run log is not counted for this project yet. The maintainer's sessions count the run log beside run-steps.py into `driver-runs.json` on the dashboard-data branch (`dashboard/build/publish-counts.py`)."],
+      !steps && ["Whether it runs without a person", "no driver has run this project. Where one does, the maintainer's sessions count its run log into `driver-runs.json` on the dashboard-data branch (`dashboard/build/publish-counts.py`)."],
       plan.empty && ["Whether the specs follow the plan", plan.empty],
       clock.empty && ["Where a date's time goes, and who waits for whom", clock.empty]].filter(Boolean);
   }

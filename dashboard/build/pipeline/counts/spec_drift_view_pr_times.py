@@ -5,13 +5,17 @@ branch's pr-times.json, as tooling/counts/pr-times.py writes them; the flags onl
 import re
 import statistics
 
+from spec_drift_common import COUNTED_FROM
+
 # The maintainer's decisions of 25 and 26 Dec 2026: red at over TIMES the median of up to LAST earlier pull requests of
-# the kind, in time and in time per changed line (CI in time alone), and at least OVER seconds over it, from FROM on (the full local test run ended there), once there are NEED.
-FROM, LAST, NEED, TIMES, OVER = 437, 10, 3, 1.5, 60
+# the kind, in time and in time per changed line (CI in time alone), and at least OVER seconds over it, from FROM on, once there are NEED.
+# FROM is the project's (dashboard/config.json, `counted_from.pr_times`): the first pull request whose times compare
+# with the later ones, 1 unless it says (the driver's is 437, where its full local test run ended).
+FROM, LAST, NEED, TIMES, OVER = COUNTED_FROM["pr_times"], 10, 3, 1.5, 60
 # These hold from the first row: CI in all, and one of the jobs tests.yml stops at JOB_STOP seconds.
 CI_LIMIT, JOB_LIMIT, JOB_STOP = 300, 240, 300
 LISTED = 5  # the pull requests whose flags are written out above the table
-JOB = re.compile(r"Driver tests, (shard \d+)$")
+JOB = re.compile(r"(?:.+, )?(shard \d+)$")  # a test job of tests.yml: "<what it tests>, shard N"
 OPEN, CI, SLOWEST = "CI, open to green", "CI, last push", "slowest test job"
 # The steps a flag can be raised on, each by its own time.
 STEPS = ("brief", "track-reviewer", "implementer", "spec-auditor", "other agent", "breaks and seen-red",
@@ -24,7 +28,7 @@ REST = {"between sessions": "between sessions", "waiting for the maintainer": "w
 TOTALS = {"start to merge": "total", "start to open": "to_open"}
 HOW = (
     ("Where the times come from.", "A step on this computer is read from the sessions' transcripts, a check from GitHub. "
-     "A pull request belongs to the session that created it or committed to it. The rows start at #435, the first one timed this way."),
+     "A pull request belongs to the session that created it or committed to it."),
     ("Start and total.", "The clock starts when the session that made the pull request starts on it, and stops at the merge."),
     ("Steps can overlap.", "Each step shows its own time, from its start to its end, also while another ran beside it; so a row can "
      "add up to more than its total. The last columns are what is left when no step was running."),
@@ -33,8 +37,8 @@ HOW = (
      "that is not counted."),
     ("Red.", f"A step is red when it took over {TIMES} times the median of up to {LAST} earlier pull requests of its kind, and at least a "
      f"minute over it, and also over {TIMES} times their median in seconds for each changed line: a large change may take longer, "
-     f"and a small one may cost more for each line, without a flag. CI is judged on its time alone. The medians start at #{FROM}, where the full test run on this computer ended, and a step needs {NEED} earlier "
-     "times. CI is also red over 5 minutes, and a driver's test job over 4 of the 5 minutes it is stopped at. \"Too few yet\" means the steps had nothing to be compared with."),
+     f"and a small one may cost more for each line, without a flag. CI is judged on its time alone. " + (f"The medians start at #{FROM}, and a" if FROM > 1 else "A") + f" step needs {NEED} earlier "
+     "times. CI is also red over 5 minutes, and a test job over 4 of the 5 minutes it is stopped at. \"Too few yet\" means the steps had nothing to be compared with."),
     ("Never red.", "From green to merged and the wait for the maintainer are the maintainer's own time. The two totals, open to green, other "
      "commands, the session's own reading and writing and what is not accounted for are shown, not judged. A flag only reports: nothing acts on it."),
     ("What cannot be measured.", "The maintainer's reading and thinking, why a session's own time was long, steps joined in one command, "

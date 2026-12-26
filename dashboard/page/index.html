@@ -43,13 +43,13 @@
       <p class="eyebrow" id="eyebrow"></p>
       <button type="button" class="theme" id="theme" aria-pressed="false">Dark mode</button>
     </div>
-    <h1>A script that runs AI coding work one step at a time</h1>
+    <h1>A project built one specified step at a time</h1>
     <p class="lede">The project in graphs, each answering one question: the work on this page; the plan's yardsticks, where the time went and where each file belongs on the back page. Point at, tap or tab to any mark, and the box under its graph says the detail. Under every graph, one closed line holds its key, its lists and its exact numbers.</p>
     <dl class="words" id="words">
       <div><dt>Day</dt><dd>A numbered step of the plan, written as a spec before it is built. It is not a calendar day: <span id="words-took">several Days can fit in one date</span>.</dd></div>
       <div><dt>Date</dt><dd>A calendar date, on the maintainer's clock.</dd></div>
       <div><dt>Close</dt><dd>The last pull request of a Day. It ticks each promise with its evidence, and the costs are counted then.</dd></div>
-      <div><dt>The kit</dt><dd>The way of working this script automates, and the project it was started from. Its figures, reached with a person driving every step, are the baseline.</dd></div>
+      <div><dt>The kit</dt><dd>The way of working this project follows: a plan, a spec for each Day, the gates, and this page. It was copied from <code>agentic-workflow-kit</code>.</dd></div>
       <div><dt>Main session</dt><dd>The AI conversation that does a step. The auditors and the implementer are separate AI agents it starts.</dd></div>
       <div><dt>Gates</dt><dd>The checks work must pass: the auditors, a test seen failing, a break on purpose, the close and the evidence replay.</dd></div>
       <div><dt>Hooks</dt><dd>Small scripts that refuse a call that breaks a rule, or cut a long output short.</dd></div>
@@ -908,7 +908,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
     <span class="anchor" id="g3"></span><span class="anchor" id="g4"></span><span class="anchor" id="g5"></span>
     <div class="graph-head">
       <p class="graph-n">Graphs 3–5 · drawn as proteins</p>
-      <h2>What can the driver do, and can I rely on it?</h2>
+      <h2>What can it do, and can I rely on it?</h2>
       <p class="chips" id="prt-chips" hidden></p>
       <p class="graph-say">One chain per ability, one cell per promise in the order built, marked by what its test and the replay say.</p>
     </div>
@@ -927,7 +927,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
     <dt>A Day <small>where in the chain</small></dt>
     <dd><span><svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path class="bone" d="M0 17.5H34"/><rect class="m proved" x="0" y="11" width="13" height="13" rx="3.2"/><rect class="m proved" x="21" y="11" width="13" height="13" rx="3.2"/><text class="t-day" x="27.5" y="8" text-anchor="middle">7</text></svg>a wider gap and a small number where the chain passes into a new Day</span><span id="prt-k-all"></span></dd>
     <dt>In real runs <small>the protein at work</small></dt>
-    <dd><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm seen" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>used</b> the driver's own run log counts a step that used the ability</span></span><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm never" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>never yet</b> the count could show it, and does not</span></span><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm na" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>not counted</b> or <b>does not apply</b> the run log has no line for it</span></span></dd>
+    <dd><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm seen" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>used</b> a driver's run log counts a step that used the ability</span></span><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm never" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>never yet</b> the count could show it, and does not</span></span><span><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect class="rm na" x="1" y="1" width="9" height="9" rx="2"/></svg><span><b>not counted</b> or <b>does not apply</b> the run log has no line for it</span></span></dd>
   </dl>
 <p class="hint">Point at a cell for the promise, its state and the pull requests it cites. With the keyboard, Tab reaches a chain and the arrow keys walk along it. The Day buttons at the top of the page light one Day's promises. Point at a score, at "n of m proven" or at the pull requests for what is behind each. A box's shape says nothing: only the order along the chain does.</p>
 <p class="stamp" id="prt-stamp"></p></div>
@@ -1114,13 +1114,13 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
     <div id="mrg-tip" hidden></div>
   </section>
 
-  <h2 class="chapter">Can it be left alone?<small>the steps the driver started, and which of them needed a person</small></h2>
+  <h2 class="chapter">Can it be left alone?<small>where a driver runs the project: the steps it started, and which of them needed a person</small></h2>
 
   <section class="graph" id="rfx">
   <div class="graph-head">
-    <p class="graph-n">Graph 11 · every step the driver started, one row each</p>
+    <p class="graph-n">Graph 11 · every step a driver started, one row each</p>
     <h2>Can it run without a person?</h2>
-    <p class="graph-say">Every step the driver started on the trial project, in the order they ran. The table under the figures has one row for each; it is closed until you open it.</p>
+    <p class="graph-say">Every step a driver started on this project, in the order they ran; nothing is drawn where a person starts each step. The table under the figures has one row for each; it is closed until you open it.</p>
   </div>
   <div class="figs" id="rfx-figs"></div>
   <div class="l2" id="rfx-l2" hidden></div>
@@ -1128,9 +1128,9 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
   <details class="under" id="rfx-under"><summary><b>Under the table</b><span class="under-n" id="rfx-under-n"></span></summary>
   <p class="hint" id="rfx-hint"></p>
   <details class="exact"><summary>How to read it</summary>
-    <p class="read">Each row is one step the driver started on the trial project, in the order its run log has them. A heavier line marks where the project's Day changes; a step the driver started when every Day was done has no Day.</p>
+    <p class="read">Each row is one step the driver started, in the order its run log has them. A heavier line marks where the project's Day changes; a step the driver started when every Day was done has no Day.</p>
     <p class="read">Sessions are the sessions the step ran, and how many of them crashed; minutes are the time its sessions ran, added up. Parked says who each park was for, a fault or the maintainer, and whether the step went on after it (a later session started, or its pull request merged) or stayed parked. A dash means none.</p>
-    <p class="read">The go-ahead to merge is the maintainer's at every pull request: the plan requires it, so it is not a park. "Without a person" here means without a park, no more. The Days and the pull request numbers are those of the project the driver ran on, not this repository's.</p>
+    <p class="read">The go-ahead to merge is the maintainer's at every pull request: the plan requires it, so it is not a park. "Without a person" here means without a park, no more.</p>
     <p class="keys"><span id="rfx-l2-k" hidden><span class="l2-key" aria-hidden="true"><i class="box run"></i><i class="box"></i><i class="box"></i></span>the trial for level 2: one box for each pull request in a row with no change asked; <span id="rfx-l2-of"></span> before the driver merges</span></p>
     <p class="stamp" id="rfx-stamp"></p>
   </details>
@@ -1228,19 +1228,19 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
       <p class="graph-n">Graph 2 · drawn as a gel; the old graph 2 is folded below</p>
       <h2>Is it meeting what the plan judges it on?</h2>
       <p class="chips" id="gel-chips" hidden></p>
-      <p class="graph-say">One small gel per yardstick: each Day runs in its own lane, and the first lane holds the kit's figure and the average.</p>
+      <p class="graph-say">One small gel per yardstick: each Day runs in its own lane, and the first lane holds the plan's baseline and the average.</p>
     </div>
     <div class="figs" id="gel-figs"></div>
     <p class="mk-line" aria-label="Key; the full key is in the fold below"><span><svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true"><rect class="band last" y="1.5" width="16" height="5" rx="2.5"/></svg>A Day's figure</span><span><svg width="38" height="8" viewBox="0 0 38 8" aria-hidden="true"><rect class="band kit" y="1.5" width="12" height="5" rx="2.5"/><path class="across kit" d="M15 4H38"/></svg>What to read it against</span><span><svg width="10" height="20" viewBox="0 0 10 20" aria-hidden="true"><path d="M5 1V15" fill="none" stroke="var(--ink-2)" stroke-width="1.4"/><path d="M1 12.5l4 6 4-6z" fill="var(--ink-2)"/></svg>Which way is good</span></p>
     <div class="scroll" id="gel-scroll"><svg class="fig" id="gel-fig" viewBox="0 0 1198 307" role="group"></svg></div>
     <details class="under" id="gel-under"><summary><b>Under the picture</b><span class="under-n" id="gel-under-n"></span></summary>
     <details class="exact mock-key"><summary>Key, and how to read it</summary>
-<div><p class="graph-say">One small gel for each yardstick the plan names, each on its own scale. Inside a gel every Day has a lane, and the Day's figure is one band: the lower the band, the lower the figure, and lower is better. Read a band against the first lane, the ladder, which holds the average so far and, where the kit recorded one, the figure reached with a person driving every step.</p>
+<div><p class="graph-say">One small gel for each yardstick the plan names, each on its own scale. Inside a gel every Day has a lane, and the Day's figure is one band: the lower the band, the lower the figure, and lower is better. Read a band against the first lane, the ladder, which holds the average so far and, where the plan records one beside the yardstick, its baseline.</p>
 <dl class="lg">
     <dt>A Day's figure <small>a band in its lane</small></dt>
     <dd><span><svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true"><rect class="band last" y="1.5" width="16" height="5" rx="2.5"/></svg>the last Day counted; its number is bold</span><span><svg width="16" height="8" viewBox="0 0 16 8" aria-hidden="true"><rect class="band earlier" y="1.5" width="16" height="5" rx="2.5"/></svg>an earlier Day</span><span><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect class="box" x=".5" y=".5" width="15" height="17" rx="3"/><rect class="well" x="4" y="3" width="8" height="2.5" rx="1"/></svg>an empty lane, its number faded: no figure that Day. A band on the floor is a zero</span></dd>
     <dt>What to read it against <small>the ladder, lane "ref"</small></dt>
-    <dd><span><svg width="38" height="8" viewBox="0 0 38 8" aria-hidden="true"><rect class="band kit" y="1.5" width="12" height="5" rx="2.5"/><path class="across kit" d="M15 4H38"/></svg>the kit's figure: what the kit reached with a person driving every step (<span id="gel-k-kit"></span>)</span><span><svg width="38" height="8" viewBox="0 0 38 8" aria-hidden="true"><rect class="band avg" x=".6" y="1.5" width="11" height="5" rx="2.5"/><path class="across avg" d="M15 4H38"/></svg>the average so far</span></dd>
+    <dd><span><svg width="38" height="8" viewBox="0 0 38 8" aria-hidden="true"><rect class="band kit" y="1.5" width="12" height="5" rx="2.5"/><path class="across kit" d="M15 4H38"/></svg>the baseline: the figure the plan records beside the yardstick (<span id="gel-k-kit"></span>)</span><span><svg width="38" height="8" viewBox="0 0 38 8" aria-hidden="true"><rect class="band avg" x=".6" y="1.5" width="11" height="5" rx="2.5"/><path class="across avg" d="M15 4H38"/></svg>the average so far</span></dd>
     <dt>Which way is good <small>the direction of the run</small></dt>
     <dd><span><svg width="10" height="20" viewBox="0 0 10 20" aria-hidden="true"><path d="M5 1V15" fill="none" stroke="var(--ink-2)" stroke-width="1.4"/><path d="M1 12.5l4 6 4-6z" fill="var(--ink-2)"/></svg>lower on the gel is a lower figure, and lower is better</span><span><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path class="tri better" d="M.5 .5h9l-4.5 7z"/></svg>green: the last figure is below its average</span><span><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path class="tri worse" d="M.5 7.5h9l-4.5-7z"/></svg>amber: above it</span><span><svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true"><path class="tri flat" d="M.5 7.5h9l-4.5-7z"/></svg>grey: no direction is better (refused calls)</span></dd>
   </dl>
@@ -1259,7 +1259,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
     <div class="graph-head">
       <p class="graph-n">Graph 2</p>
       <h2>Is it meeting what the plan judges it on?</h2>
-      <p class="graph-say">One row per yardstick the plan names, counted at each Day's close. Up to Day 6 a Day's figure covers everything merged since the close before it, whichever Day the work belonged to; from Day 7 on, only the Day's own pull requests, by branch. Dollars are API list prices, as in graph 8, and not what was paid. Each row has its own scale: the dark bar is the last Day counted, the grey band every Day's range, the hollow diamond the average so far, and the tall black tick the figure the kit reached with a person driving every step. The trend on the right is Day by Day. Green or amber on the number says whether the last Day beat the average, where lower is better.</p>
+      <p class="graph-say">One row per yardstick the plan names, counted at each Day's close, over the Day's own pull requests, by branch. Dollars are API list prices, as in graph 8, and not what was paid. Each row has its own scale: the dark bar is the last Day counted, the grey band every Day's range, the hollow diamond the average so far, and the tall black tick the baseline the plan records. The trend on the right is Day by Day. Green or amber on the number says whether the last Day beat the average, where lower is better.</p>
     </div>
     <div class="legend" id="g2-key"></div>
     <div class="scroll-x" id="g2-plot"></div>
@@ -1290,11 +1290,11 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
     <details class="under" id="g12-under"><summary><b>Under the picture</b><span class="under-n" id="g12-under-n"></span></summary>
     <details class="exact"><summary>How to read it</summary>
       <ul class="pg-how">
-        <li><b>Commitment:</b> one thing <code>plan.md</code> says the driver will do or the people will keep, listed with a number in <code>specs/plan/promises.json</code>. P01 to P69 come from the plan as approved on 6 Nov; N01 onwards were added by later plan changes. (The page says "promise" for a spec's criterion, so the plan's are called commitments here.)</li>
+        <li><b>Commitment:</b> one thing <code>plan.md</code> says the project will do or the people will keep, listed with a number in <code>specs/plan/promises.json</code>. The P numbers come from the plan as first approved; the N numbers were added by later plan changes. (The page says "promise" for a spec's criterion, so the plan's are called commitments here.)</li>
         <li><b>The long bar</b> at the bottom is the plan, one stripe per commitment in the plan's own order, with its chapter headings under it. Those added later stand in their own block, chapter by chapter: the chapters in the order each first gained one, and inside a chapter in the order added. The darker a stripe, the more criteria name it; a white one is named by none; a hatched one is regulatory, a rule about people, which no test can check; an amber-striped one was due by a Day that has closed and no criterion names it.</li>
         <li><b>The rows</b> above the bar are the Days. A mark in a row means a criterion of that Day names the commitment straight below it. Blue is a commitment of the approved plan, red-orange one added later. The third block holds the criteria that name none: amber for new work the plan does not ask for, grey for safety checks that only confirm earlier work still holds. The short bars at the right count each Day's criteria by those four kinds.</li>
         <li><b>A dashed line</b> between two Days: <code>plan.md</code> was rewritten there, so the Days below wrote against the new plan. A ▲ under a stripe: the plan later changed that commitment; △: reworded, same meaning.</li>
-        <li><b>Where the marks come from:</b> from Day 11 each criterion carries a <code>Plan:</code> line naming the commitments it serves and quoting their words; Days 1 to 10 are backfilled in <code>specs/plan/links-days-01-10.json</code>. <code>tooling/gates/plan-links.py</code> checks every quote on every pull request. The link is the spec author's own claim: the check proves the words exist, not that the criterion really tests them.</li>
+        <li><b>Where the marks come from:</b> each criterion carries a <code>Plan:</code> line naming the commitments it serves and quoting their words; Days closed before the project took the lines up are linked in a backfill file beside the commitments. <code>tooling/gates/plan-links.py</code> checks every quote on every pull request. The link is the spec author's own claim: the check proves the words exist, not that the criterion really tests them.</li>
         <li>Point at a stripe for its commitment; click it to read the commitment and every criterion that names it, with its quote, in the box under the graph. Click a Day's name to see that Day alone, and a "Show only" button to keep the stripes of one kind.</li>
       </ul>
     </details>
@@ -1351,7 +1351,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
         <dt>Its width <small>ring width: how much the tree grew</small></dt>
         <dd><span>lines added plus lines deleted, printed above the ring. Files a tool writes (the dashboard's count files, lock files, screenshots) and binary files are left out</span></dd>
         <dt>Its bands <small>tissue: what the season's growth was made of</small></dt>
-        <dd><span><i class="rng-sw k-prod"></i>production code: the driver itself, and any file no other kind names</span><span><i class="rng-sw k-test"></i>tests</span><span><i class="rng-sw k-spec"></i>specs: the plan and the Days' specs</span><span><i class="rng-sw k-context"></i>agent context: other Markdown, the agents' briefs and settings, the docs</span><span><i class="rng-sw k-tooling"></i>tooling: scripts, workflows, the dashboard</span><span>Always in this order, top to bottom. Specs and agent context are two bands of one hue. A band tall enough carries its share.</span></dd>
+        <dd><span><i class="rng-sw k-prod"></i>production code: the project's own code, and any file no other kind names</span><span><i class="rng-sw k-test"></i>tests</span><span><i class="rng-sw k-spec"></i>specs: the plan and the Days' specs</span><span><i class="rng-sw k-context"></i>agent context: other Markdown, the agents' briefs and settings, the docs</span><span><i class="rng-sw k-tooling"></i>tooling: scripts, workflows, the dashboard</span><span>Always in this order, top to bottom. Specs and agent context are two bands of one hue. A band tall enough carries its share.</span></dd>
         <dt>Hatched rings <small>no counterpart: a tree grows nothing between its rings</small></dt>
         <dd><span><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect class="k-tooling" width="18" height="14" rx="1"/><rect class="over" width="18" height="14" rx="1" fill="url(#rng-hatch)"/></svg>pull requests on no Day's branch. A ring too thin for a label is named under the strip</span></dd>
         <dt>The two ends <small>pith and bark</small></dt>
@@ -1452,7 +1452,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
       </div>
       <div>
         <h3>Where the model bends</h3>
-        <ul class="plain"><li><b>A file is drawn once.</b> Many serve more than one station: <code>CLAUDE.md</code> is read at every one. Each hangs where it matters first.</li><li><b>The whole app is one group.</b> The driver, its hooks, rules and container are all "the protein" here. How the app itself runs is graph 11's subject.</li><li><b>The guards are not CI.</b> They stop a working session in this repository at any station. They hang beside CI's checks because both are checks by a script.</li><li><b>The track-reviewer reads twice,</b> the brief before the implementer starts and the diff after; the map draws it once, after the code.</li><li><b>Length is not importance.</b> <code>plan.md</code> is one middle-sized dot, and everything else is copied from it.</li><li><b>The maintainer has no file.</b> The gate in the membrane is a person.</li><li><b>Nobody decides in a cell.</b> There the steps are chemistry. Here each check is a script, a separate AI reviewer or a person, and each can say no.</li></ul>
+        <ul class="plain"><li><b>A file is drawn once.</b> Many serve more than one station: <code>CLAUDE.md</code> is read at every one. Each hangs where it matters first.</li><li><b>The whole app is one group.</b> Everything the project builds for its users is "the protein" here, whatever its parts.</li><li><b>The guards are not CI.</b> They stop a working session in this repository at any station. They hang beside CI's checks because both are checks by a script.</li><li><b>The track-reviewer reads twice,</b> the brief before the implementer starts and the diff after; the map draws it once, after the code.</li><li><b>Length is not importance.</b> <code>plan.md</code> is one middle-sized dot, and everything else is copied from it.</li><li><b>The maintainer has no file.</b> The gate in the membrane is a person.</li><li><b>Nobody decides in a cell.</b> There the steps are chemistry. Here each check is a script, a separate AI reviewer or a person, and each can say no.</li></ul>
       </div>
     </div>
   </details>
@@ -1463,7 +1463,7 @@ details.bends .note{margin:8px 0 0;max-width:110ch}
   </div>
 
   <footer>
-    <p>Built by <code>dashboard/build/spec-drift.py --build</code> from git and GitHub at every merge. The token, refusal, gate and session counts come from <code>tooling/token-usage.py</code>, which the session hooks run on the maintainer's computer when a session starts or ends (<code>dashboard/build/publish-counts.py</code>); they are pushed to the <code>dashboard-data</code> branch, and the page reads them there. The page this one replaced, with its sixty panels, is the tag <a id="old-page"><code>dashboard-v1</code></a>.</p>
+    <p>Built by <code>dashboard/build/spec-drift.py --build</code> from git and GitHub at every merge. The token, refusal, gate and session counts come from <code>tooling/token-usage.py</code>, which the session hooks run on the maintainer's computer when a session starts or ends (<code>dashboard/build/publish-counts.py</code>); they are pushed to the <code>dashboard-data</code> branch, and the page reads them there.</p>
   </footer>
 
 </div>

@@ -4,7 +4,7 @@ import importlib.util
 import os
 import unittest
 
-from page_harness import GEL_PRT, HERE, data, demo_data, node, page_script, read, spec
+from page_harness import GEL_PRT, HERE, data, demo_data, node, page_script, read, spec, views
 
 
 # protDraw() on the same document: where its group headings, cards, names and figures sit, and the figure's height.
@@ -38,6 +38,18 @@ class GelAndProteinPageTest(unittest.TestCase):
         self.assertTrue(outside)
         self.assertIn(f"{len(outside)} was written and not built ({', '.join(outside)})", out["prt"]["all"])
         self.assertEqual(out["onDay"], 2)  # each hooks into the page's Day buttons
+
+    def test_a_project_that_names_no_ability_draws_one_chain_and_no_figure_of_runs(self):
+        # The kit's own start: dashboard/config.json names no ability, and no driver has run the project.
+        data = demo_data()
+        data["user_stories"] = dict(data["user_stories"], abilities=[])
+        data["driver_runs"] = dict(source="docs/dashboard/driver-runs.json", counted=None, level_2=None, steps=None, parks=None)
+        data["protein"] = views.protein(data)
+        P, out = data["protein"], node(GEL_PRT, data)["prt"]
+        self.assertEqual([c["name"] for c in P["chains"]], ["Not tied to an ability yet"])
+        self.assertEqual((out["prot"], out["cells"], out["runs"]), (1, P["written"], 0))
+        self.assertIn("0 abilities, one protein each 0 of its own and 0 rails", out["figs"])
+        self.assertNotIn("used in a real run", out["figs"])
 
     def test_the_proteins_say_how_many_promises_every_day_or_the_chosen_day_made(self):
         data = demo_data()

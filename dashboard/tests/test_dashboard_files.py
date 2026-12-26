@@ -44,23 +44,23 @@ FILES = {
     "specs/breaks/day-01.json": 12, ".claude/agents/spec-auditor.md": 208, ".claude/agents/implementer.md": 79,
     ".claude/agents/track-reviewer.md": 150,
     "tests/test_a.py": 120, "tests/test_b.py": 60, "tests/__init__.py": 0,
-    "driver/decide.py": 200, "run-steps.py": 40, "driver/hooks/readonly.py": 30, ".github/workflows/tests.yml": 50,
+    "src/decide.py": 200, "src/main.py": 40, "src/hooks/readonly.py": 30, ".github/workflows/tests.yml": 50,
     "tooling/breaks/seen-red.py": 150, "tooling/tests/breaks/test_seen_red.py": 90, "dashboard/build/spec-drift.py": 316,
     "tooling/spec_drift_views.py": 1980, "tooling/test_spec_drift_views.py": 10, "tooling/tests/gates/test_diff_limit.py": 40,
     "docs/lab-notebook.md": 300, "docs/kit.md": 100, "README.md": 80, "dashboard/page/index.html": 800,
     ".gitignore": 10, "pyproject.toml": 20,
 }  # fmt: skip
 
-# The improve loop's own files, two case sets (one keeps a case's text in a folder of its own) and the driver's
+# The improve loop's own files, two case sets (one keeps a case's text in a folder of its own) and the app's own
 # reviewer; then which brief each case set names, as the build reads it from the case sets.
 LOOP = {
     ".claude/agents/brief-improver.md": 60, "tooling/agents/improve-loop.py": 300, "tooling/test_improve_loop.py": 200,
     "specs/agent-cases/spec-auditor.json": 90, "specs/agent-cases/reviewer.json": 70,
     "specs/agent-cases/track-reviewer.json": 80, "specs/agent-cases/track-reviewer/day-13-a.md": 40,
-    "driver/rules/reviewer.md": 50,
+    "src/rules/reviewer.md": 50,
 }  # fmt: skip
 BRIEFS = {
-    "spec-auditor": ".claude/agents/spec-auditor.md", "reviewer": "driver/rules/reviewer.md",
+    "spec-auditor": ".claude/agents/spec-auditor.md", "reviewer": "src/rules/reviewer.md",
     "track-reviewer": ".claude/agents/track-reviewer.md",
 }  # fmt: skip
 # What the table did not place when the loop was built (#288 to #297): each has a station now.
@@ -129,40 +129,27 @@ class FileMapTest(unittest.TestCase):
                 FILES,
                 **{
                     "tests/test_brand_new.py": 33,
-                    "driver/brand_new.py": 44,
+                    "src/brand_new.py": 44,
                     "specs/day-03-third.md": 55,
                 },
             )
         )
         for path, label, at in (
             ("tests/test_brand_new.py", "tests/", "station 4, a test that fails first"),
-            ("driver/brand_new.py", "the driver", "station 5, the code, then a planted bug"),
+            ("src/brand_new.py", "src/", "station 5, the code, then a planted bug"),
             ("specs/day-03-third.md", "day specs", "station 2, a Day's spec"),
         ):
             group, row = home(m, path)
             self.assertEqual((group["label"], group["at"], row[4]), (label, at, 0), path)
 
-    def test_the_drivers_tests_hooks_rules_and_image_keep_their_stations_under_driver(self):
-        # The driver's folder holds its tests, hooks, rules and image (repository layout, PR 4):
-        # each keeps its own station, and the driver's group takes only its modules.
-        new = (
-            "driver/tests/test_x.py",
-            "driver/hooks/x.py",
-            "driver/rules/x.md",
-            "driver/docker/X",
-        )
+    def test_the_app_is_one_group_whatever_its_folders_and_its_tests_keep_their_station(self):
+        # The kit's table names one folder for the app, src/: a project names its own, one group or several.
+        new = ("tests/unit/test_x.py", "src/hooks/x.py", "src/rules/x.md", "src/docker/X")
         m = drawn(dict(FILES, **{path: 10 for path in new}))
-        for path, label in zip(
-            new,
-            (
-                "tests/",
-                "driver/hooks/",
-                "driver/rules/ driver/docker/",
-                "driver/rules/ driver/docker/",
-            ),
-        ):
+        for path, label in zip(new, ("tests/", "src/", "src/", "src/")):
             self.assertEqual(home(m, path)[0]["label"], label, path)
-        self.assertEqual(home(m, "driver/decide.py")[0]["label"], "the driver")
+        self.assertEqual(home(m, "src/decide.py")[0]["label"], "src/")
+        self.assertEqual([g["label"] for g in table() if "driver" in json.dumps(g.get("paths", []))], [])
 
     def test_a_script_is_placed_by_the_table_and_its_test_follows_it(self):
         m = drawn(FILES)
@@ -399,7 +386,7 @@ class FileMapTest(unittest.TestCase):
 
     def test_the_build_reads_which_brief_each_case_set_names(self):
         shown = {
-            "abc1234:specs/agent-cases/reviewer.json": '{"agent": "reviewer", "brief": "driver/rules/reviewer.md"}',
+            "abc1234:specs/agent-cases/reviewer.json": '{"agent": "reviewer", "brief": "src/rules/reviewer.md"}',
             "abc1234:specs/agent-cases/spec-auditor.json": '{"agent": "spec-auditor", "cases": []}',
             "abc1234:specs/agent-cases/track-reviewer.json": '{"agent": "track-reviewer"}',
             "abc1234:specs/agent-cases/torn.json": '{"agent": ',
@@ -521,7 +508,7 @@ class FilePageTest(unittest.TestCase):
             self.assertIn(words, got["figure"])
         # the folders named as placing themselves are folders the table places whole, never scripts/
         self.assertIn("tests/ at station 4", got["words"])
-        self.assertIn("driver/hooks/ at station 5", got["words"])
+        self.assertIn("src/ at station 5", got["words"])
         self.assertNotIn("tooling/ at station", got["words"])
 
     def test_the_graph_has_its_own_key_and_points_at_no_other_graph(self):

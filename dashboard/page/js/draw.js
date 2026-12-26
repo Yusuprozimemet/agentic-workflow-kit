@@ -88,7 +88,7 @@ function yardsticks(G) {
     const word = !on ? "not judged" : bad ? `worse than its average ${fmt(p.average)}`
       : p.verdict === "better" ? `better than its average ${fmt(p.average)}` : "level with its average";
     return { key: p.key, name: short(p), value: p.last && p.last.value != null ? fmt(p.last.value) : "–", word, cls: bad ? "bad" : on ? "" : "none",
-      title: p.name + (p.kit != null ? `. The kit's figure: ${fmt(p.kit)}` : "") };
+      title: p.name + (p.kit != null ? `. The plan's baseline: ${fmt(p.kit)}` : "") };
   });
   return { day, judged: n, worse, lead, chips };
 }
@@ -391,7 +391,7 @@ function draw(M, DATA) {
 
   /* Graph 2 */
   graph("g2", (m, mark) => {
-    key("g2-key", [["b-sw range", "Range of all Days"], ["b-sw last", "Last Day"], ["b-sw diamond", "Average so far"], ["b-sw kit", "The kit, with a person driving"]]);
+    key("g2-key", [["b-sw range", "Range of all Days"], ["b-sw last", "Last Day"], ["b-sw diamond", "Average so far"], ["b-sw kit", "The plan's baseline"]]);
     const pct = v => `${(100 * v).toFixed(1)}%`;
     // The trend, Day by Day, on the row's own scale; each Day's point lights with the Day buttons.
     const spark = (r, B) => {
@@ -537,8 +537,5 @@ function draw(M, DATA) {
     route = raw => { const v = viewFor(raw, backIds); if (v) showPage(v); };
   } catch (e) { console.error(`views: ${(e && e.message) || e}`); }
   foldLinks(route);
-  // the old page, by its tag, on the repository the build read: the page names no repository of its own
-  const blob = howBlob(DATA), old = document.getElementById("old-page");
-  if (blob && old) old.setAttribute("href", blob.replace(/blob\/main\/$/, "tree/dashboard-v1/docs/dashboard"));
 }
 

@@ -207,20 +207,22 @@ def build_days(rows):
     return days, index, attention, checks, removals
 
 
-# The seven abilities, as spec-drift.py's ABILITIES has them: the demo imports nothing from that script.
+# The example shop's abilities, in the form dashboard/config.json's `abilities` has them: made up like the rest, and
+# nothing of the project's own list is read. Four name what a driver's run log would show of them, so that the
+# example draws "In real runs" in each of its states.
 ABILITIES = (
-    dict(key="rehearse", name="Shows what it would do", role="rung"),
-    dict(key="stop", name="Can be stopped, from anywhere", role="rung"),
-    dict(key="loop", name="Works through the night", role="rung"),
-    dict(key="park", name="Asks only when it must", role="rung"),
-    dict(key="recover", name="Picks itself up after a crash", role="rung"),
-    dict(key="see", name="Shows the world what still works", role="rail"),
-    dict(key="record", name="Proves every claim", role="rail"),
+    dict(key="browse", name="Shows what the shop sells", role="rung", run_use="uncounted"),
+    dict(key="cart", name="Keeps a cart between visits", role="rung", run_use="stop"),
+    dict(key="checkout", name="Takes an order to payment", role="rung", run_use="loop"),
+    dict(key="support", name="Asks the owner only when it must", role="rung", run_use="park"),
+    dict(key="retry", name="Tries a failed payment again", role="rung", run_use="recover"),
+    dict(key="status", name="Says when the shop is down", role="rail", run_use="uncounted"),
+    dict(key="receipts", name="Keeps a receipt of every order", role="rail", run_use="uncounted"),
 )
 
 
 # What each finished day's promises grew, the first being the chain the proteins draw them in.
-DAY_ABILITIES = {1: ("rehearse",), 2: ("rehearse", "stop"), 3: ("stop",), 4: ("loop",), 5: ("park", "loop")}
+DAY_ABILITIES = {1: ("browse",), 2: ("browse", "cart"), 3: ("cart",), 4: ("checkout",), 5: ("support", "checkout")}
 # One made-up defect at each gate: its day, ID, found:, cause:, made: and same-as:, as a Defect line has them.
 DEFECTS = (
     (1, "D1.1", "auditor", "spec", "Day 01", None),
@@ -388,7 +390,7 @@ def plan_links():
              "C3.1": ["P05"], "C3.2": ["P05", "P06"], "C3.3": [], "C4.1": ["P06"], "C4.2": ["N02"], "C4.3": ["P04", "P06"],
              "C5.1": ["P07"], "C5.2": [], "C5.3": ["P08"], "C6.1": ["N01"], "C6.2": ["N01"], "C6.3": []}
     short = {i: s for i, s, *_ in C}
-    return dict(reference="demo", quotes=sum(len(v) for v in links.values()), links=links, unlined=[], replaced=["C1.2"],
+    return dict(quotes=sum(len(v) for v in links.values()), links=links, unlined=[], replaced=["C1.2"],
                 rewrites=[dict(pr=9, after_day=3)], overdue={"P02": 7},
                 said={cid: [short[p].lower() for p in named] for cid, named in links.items()},
                 commitments=[dict(id=i, short=s, section=sec, owner_day=o, rule=r, change=ch, text=f"Made-up commitment: {s.lower()}.")
@@ -466,10 +468,9 @@ def demo():
         look_ahead=look_ahead(rows, index),
         criteria_index=index, attention=attention,
         test_inventory=dict(total=46, unreadable=[], groups=[
-            dict(key="driver", label="Driver behaviour", when="Every push and pull request", files=4, tests=30),
-            dict(key="live", label="Live runs", when="By hand only", files=1, tests=1),
-            dict(key="gap", label="The dashboard's gap numbers", when="Every push and pull request", files=1, tests=3),
-            dict(key="tooling", label="Project tooling", when="On pull requests that touch a script", files=2, tests=12)]),
+            dict(key="project", label="The project's own tests", when="When the project's CI runs them", files=5, tests=31, own=True),
+            dict(key="gap", label="The dashboard's gap numbers", when="On pull requests that touch the dashboard", files=1, tests=3, own=False),
+            dict(key="tooling", label="Project tooling", when="On pull requests that touch a script", files=2, tests=12, own=False)]),
         defect_recurrence=dict(defects=len(DEFECTS), with_id=len(DEFECTS),
                                recurrences=[dict(id="D2.1", same_as="D1.1")], problems=[]),
         gate_report=dict(defects=len(DEFECTS), elsewhere=6, gates=[
@@ -511,7 +512,7 @@ def demo():
                           story=f"Made-up story for pull request {r['pr']}.", story_source="pr", reader="desk")
                      for r in merged
                      for a in [DAY_ABILITIES[r["day"]][0] if r["kind"] != "other" and r["day"] in DAY_ABILITIES
-                               else ("see", "record")[r["pr"] % 2]]]),
+                               else ("status", "receipts")[r["pr"] % 2]]]),
         conclusion=dict(reads=[dict(phase=1, text="**Read at the end of Phase 1.** Products and the cart work; "
                                                   "the checkout is next.")],
                         measured=[["Checkout abandonment", "31%"], ["Median page load", "1.2 s"]]),

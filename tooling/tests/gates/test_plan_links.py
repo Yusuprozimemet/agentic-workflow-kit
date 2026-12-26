@@ -229,11 +229,34 @@ class FromDayOneTests(Project, unittest.TestCase):
         self.assertEqual(self.run_check(), ([], "plan links: 2 commitments, 0 criteria, 2 Plan: lines, 1 links, every quote found"))
 
 
+class ProjectFileTests(unittest.TestCase):
+    """The first Day with Plan: lines is the project's: `counted_from.plan_lines` in dashboard/config.json."""
+
+    def start(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "config.json")
+            if text is not None:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            return pl.plan_lines_from(path)
+
+    def test_the_file_names_the_day_and_without_the_field_or_the_file_it_is_day_1(self):
+        self.assertEqual([self.start(t) for t in ('{"counted_from": {"plan_lines": 11}}', '{"counted_from": {}}', "{}", None)],
+                         [11, 1, 1, 1])
+
+    def test_the_backfill_is_named_after_the_days_before_the_first_with_lines(self):
+        with mock.patch.object(pl, "BACKFILL_DAYS", range(1, 11)):
+            self.assertEqual(pl.backfill_file(), "specs/plan/links-days-01-10.json")
+        with mock.patch.object(pl, "BACKFILL_DAYS", range(1, 4)):
+            self.assertEqual(pl.backfill_file(), "specs/plan/links-days-01-03.json")
+
+
 class RepositoryTests(unittest.TestCase):
     """plan-links.py as it is, nothing set by a test: on this repository's own plan and specs."""
 
     def test_the_lines_start_at_day_1_with_no_backfill_and_the_repository_passes(self):
         self.assertEqual((pl.PLAN_LINES_FROM, list(pl.BACKFILL_DAYS)), (1, []))
+        self.assertEqual(pl.PLAN_LINES_FROM, pl.plan_lines_from())  # the project file's, and it names none
         out = io.StringIO()
         with redirect_stdout(out):
             code = pl.main([])

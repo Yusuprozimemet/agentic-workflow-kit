@@ -19,15 +19,14 @@ RFX_GO = "the maintainer's go-ahead, which the plan requires at every pull reque
 
 
 def _rfx_missing(d):
-    """Why no step of the driver can be drawn: the dashboard-data branch or its driver-runs.json is missing, or the run
-    log is not counted for this project."""
+    """Why no step of a driver can be drawn: the dashboard-data branch is missing, or no driver's run log is counted
+    for this project. driver-runs.json is optional on that branch: a project a person runs step by step has none."""
     src = d.get("data")
     if src and not src.get("commit"):
-        return f"the {src.get('branch')} branch is missing, so no step of the driver is drawn."
-    if src and "driver-runs.json" in (src.get("absent") or []):
-        return f"the {src.get('branch')} branch has no driver-runs.json, so no step of the driver is drawn."
+        return f"the {src.get('branch')} branch is missing, so no step of a driver is drawn."
     if (d.get("driver_runs") or {}).get("steps") is None:
-        return "the driver's run log is not counted for this project yet, so no step is drawn."
+        return ("no driver has run this project, so no step is drawn. Where one does, its run log is counted into "
+                "driver-runs.json on the dashboard-data branch.")
     return None
 
 

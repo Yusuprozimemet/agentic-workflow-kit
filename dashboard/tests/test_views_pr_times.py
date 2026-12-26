@@ -5,7 +5,7 @@ import os
 import re
 import unittest
 
-from dashboard.tests.dashboard_views_common import ROOT, load
+from dashboard.tests.dashboard_views_common import ROOT, late, load
 
 views = load("spec_drift_views", os.path.join("pipeline", "counts", "spec_drift_views.py"))
 
@@ -48,6 +48,9 @@ def cells(rows, number):
 
 
 class PrTimesTest(unittest.TestCase):
+    def setUp(self):
+        late(self, FROM=437)  # the made-up rows are numbered as the driver's, whose medians start at #437
+
     def test_with_no_file_it_says_so_and_draws_no_row(self):
         table = views.pr_times([])
         self.assertIn("no pr-times.json", table["missing"])
@@ -265,8 +268,10 @@ class PrTimesTest(unittest.TestCase):
     def test_each_column_that_is_measured_says_how(self):
         table = views.pr_times([row(437)])
         said = " ".join(b + " " + t for b, t in table["how"])
-        for words in ("median", "1.5 times", "437", "cannot", "own time", "public"):
+        for words in ("median", "1.5 times", "cannot", "own time", "public"):
             self.assertIn(words, said)
+        # the kit's medians start at the first pull request, so no number is named as their start
+        self.assertEqual(re.findall(r"#\d+", said), [])
 
 
 if __name__ == "__main__":

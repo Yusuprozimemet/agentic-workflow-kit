@@ -19,14 +19,16 @@ class DataBranchTest(unittest.TestCase):
             self.assertEqual(sd.replay_history(), dict(state="absent"))
             got = sd.data_source()
             self.assertEqual(len(got["commit"]), 12)
-            self.assertEqual(got["absent"], [n for n in sd.DATA_FILES if n not in ("counted.json", "gates.json")])
+            self.assertEqual(got["absent"], [n for n in sd.DATA_FILES if n not in ("counted.json", "gates.json", *sd.OPTIONAL_DATA)])
 
     def test_with_no_data_branch_every_file_is_absent_and_none_is_read_from_the_working_tree(self):
         with DataBranch(None):
             self.assertIsNone(sd.counted())
             self.assertEqual((sd.token_usage(), sd.driver_runs([])["steps"]), ([], None))
             self.assertEqual(sd.replay_history(), dict(state="absent"))
-            self.assertEqual(sd.data_source(), dict(branch="dashboard-data", commit=None, at=None, absent=list(sd.DATA_FILES)))
+            # the driver's count is optional: a project no driver runs is not said to lack it
+            self.assertNotIn("driver-runs.json", sd.data_source()["absent"])
+            self.assertEqual(sd.data_source(), dict(branch="dashboard-data", commit=None, at=None, absent=[n for n in sd.DATA_FILES if n not in sd.OPTIONAL_DATA]))
 
     def test_the_re_check_rows_on_the_branch_are_read(self):
         rows = {"schema": 1, "rows": [dict(n=1, merge="m", pr=2, sample="all", criterion="C01.1", day="01", check="t",

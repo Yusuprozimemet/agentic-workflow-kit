@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from dashboard.tests.dashboard_views_common import keys_in, load
+from dashboard.tests.dashboard_views_common import keys_in, late, load
 
 
 def one_day_data():
@@ -99,6 +99,10 @@ def one_day_data():
 
 class OneDayTest(unittest.TestCase):
     """one_day(): each Day's steps, its Defect lines placed on them, its criteria, agents and totals."""
+
+    def setUp(self):
+        # The made-up Days are a project's that split the close at Day 12 and took at: up at Day 16, as the driver did.
+        late(self, ONE_DAY_FROM=16, ONE_DAY_SPLIT=12)
 
     def view(self, data=None):
         return load("spec_drift_views", "spec_drift_views.py").one_day(data or one_day_data())
@@ -239,9 +243,10 @@ class OneDayTest(unittest.TestCase):
         self.assertEqual(stray, [])
 
     def test_the_split_is_the_metrics_one(self):
-        views = load("spec_drift_views", "spec_drift_views.py")
+        # each module read afresh, as it takes the Day from the project file: setUp's Day is not in them
+        one_day = load("spec_drift_view_one_day", "spec_drift_view_one_day.py")
         metrics = load("spec_drift_metrics", "spec_drift_metrics.py")
-        self.assertEqual(views.ONE_DAY_SPLIT, metrics.SPLIT_FROM)
+        self.assertEqual(one_day.ONE_DAY_SPLIT, metrics.SPLIT_FROM)
 
     def test_the_view_is_plain_json_and_reads_no_data(self):
         got = self.view()
