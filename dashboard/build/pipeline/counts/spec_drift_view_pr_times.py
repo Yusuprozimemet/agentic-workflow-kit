@@ -15,7 +15,7 @@ FROM, LAST, NEED, TIMES, OVER = COUNTED_FROM["pr_times"], 10, 3, 1.5, 60
 # These hold from the first row: CI in all, and one of the jobs tests.yml stops at JOB_STOP seconds.
 CI_LIMIT, JOB_LIMIT, JOB_STOP = 300, 240, 300
 LISTED = 5  # the pull requests whose flags are written out above the table
-JOB = re.compile(r"(?:.+, )?(shard \d+)$")  # a test job of tests.yml: "<what it tests>, shard N"
+JOB = re.compile(r"Project tests, (shard \d+)$")  # the project's test job of tests.yml
 OPEN, CI, SLOWEST = "CI, open to green", "CI, last push", "slowest test job"
 # The steps a flag can be raised on, each by its own time.
 STEPS = ("brief", "track-reviewer", "implementer", "spec-auditor", "other agent", "breaks and seen-red",
@@ -53,7 +53,7 @@ def _clock(seconds):
 
 
 def _job(row):
-    """(seconds, its name) of the slowest of the driver's test jobs, or None."""
+    """(seconds, its name) of the slowest of the project's test jobs, or None."""
     return max(((s, name) for name, s in (row.get("jobs") or {}).items() if JOB.match(name)), default=None)
 
 

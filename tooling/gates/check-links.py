@@ -10,6 +10,7 @@ from pathlib import Path
 
 LINK = re.compile(r"\]\(([^)\s]+)")
 URL = re.compile(r"[a-z][a-z0-9+.-]*:")
+PLACEHOLDER = "<!--"  # the start of a target left for the project to fill in: setup-check.py names those
 
 
 def check(path):
@@ -18,7 +19,7 @@ def check(path):
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         for target in LINK.findall(line):
             file_part = target.split("#")[0]
-            if URL.match(target) or not file_part:
+            if URL.match(target) or not file_part or target == PLACEHOLDER:
                 continue
             total += 1
             if not (path.parent / file_part).exists():

@@ -44,6 +44,12 @@ name: PR checks
 # 9. A pull request that edits an agent's brief with known cases (specs/agent-cases/) shows their count
 #    on that brief and leaves the cases as they were (tooling/gates/case-count.py). With no cases it passes.
 #
+# 10. The relative links in each Markdown file the pull request changes point at files that exist
+#     (tooling/gates/check-links.py).
+#
+# 11. No file or function grows past its size limit, and the list of today's exceptions only shrinks,
+#     measured on the merge commit, what main would hold (tooling/gates/code-size.py).
+#
 # Recovery is automatic for the first two and the fifth's title and description: editing the description fires the `edited`
 # event and re-runs these checks. No new commit needed.
 
@@ -323,3 +329,44 @@ jobs:
         run: >-
           python tooling/gates/criteria-wording.py --branch "$PR_BRANCH"
           --base "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" --head "$HEAD_SHA"
+
+  links:
+    name: Links in the Markdown touched
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the relative links of each Markdown file changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff -z --name-only --diff-filter=d "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA" -- '*.md' > "$RUNNER_TEMP/md"
+          if [ -s "$RUNNER_TEMP/md" ]; then
+            xargs -0 python tooling/gates/check-links.py < "$RUNNER_TEMP/md"
+          else
+            echo "no Markdown changed"
+          fi
+
+  code-size:
+    name: Code size stays within limits
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tooling/tests/gates/test_code_size.py
+      - name: Compare the tree and the list with the base's list
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python tooling/gates/code-size.py --base "$BASE_SHA"

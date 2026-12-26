@@ -16,6 +16,6 @@ def demo_pr_times(rows):
         own.update({"spec-auditor": 600 + n % 3 * 90} if kind == "spec" else {"track-reviewer": 240 + n % 4 * 25})
         steps = dict(own, **{"session's own work": 420 + n % 7 * 20})
         out.append(dict(number=n, title=f"Example change {n}", kind=kind, lines=80 + n % 9 * 30, ci=own["CI, open to green"], rerun=0,
-                        jobs={"Tests, shard 1": 250 if n % 7 == 0 else 150 + n % 5}, sessions=1, total=sum(steps.values()),
+                        jobs={"Project tests, shard 1": 250 if n % 7 == 0 else 150 + n % 5}, sessions=1, total=sum(steps.values()),
                         to_open=sum(steps.values()) - own["CI, open to green"] - own["green to merged"], steps=steps, own=own))
     return out

@@ -31,7 +31,7 @@ console.log(JSON.stringify(Object.assign(out, { logged })));
 def row(number, **over):
     own = {"pre-push.py": 100, "session's own work": 30}
     return dict(dict(number=number, title=f"Change <{number}>", kind="code", lines=10, ci=200, rerun=0,
-                     jobs={"Driver tests, shard 1": 90}, sessions=1, total=400, to_open=200, steps=own, own=own,
+                     jobs={"Project tests, shard 1": 90}, sessions=1, total=400, to_open=200, steps=own, own=own,
                      merged="2026-12-25T10:00:00Z"), **over)
 
 

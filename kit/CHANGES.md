@@ -2924,3 +2924,72 @@ its defect views. CLAUDE.md does not name any of it yet: that is pull request 8'
 - **Open.** The kit ships no cases, so `case-count.py` checks nothing until a project writes some, and
   the two formats of cases (decision 8) are still not compared. The page's gate list does not show the
   case count; the driver's does not either.
+
+### 148. Code size, the project's tests, the settings and the local run of CI, from the driver
+
+Pull request 7 of item 142's order. A copy now arrives with a place for its own tests, a limit on how
+large a file or function may grow, a check of its GitHub settings each week, and one command that runs
+CI's checks before a push.
+
+- **Copied as they are, 7 files,** each equal to the driver's by git blob: `file-size.py`,
+  `.claude/settings.json`, and the tests `test_pr_times.py`, `test_file_size.py`,
+  `test_setup_bypass.py`, `test_setup_review.py` and `test_scripts_layout.py`.
+- **`tests.yml`.** The driver's job is a skeleton, "Project tests, shard 1". It passes while `specs/`
+  has no Day and fails once it has one, until the project puts its test command there: otherwise a
+  required "Tests" would be green over tests that never ran. "Dashboard tests" runs on every pull
+  request and on `main`, out of `spec-drift-tests.yml`, and "Tests" passes only when both did.
+- **`code-size.py`** without the rule about `driver/`'s imports. The list starts at 17 files and 41
+  functions, all in `dashboard/` and `tooling/`. A project that brings larger files deletes the list,
+  commits, and runs `--update`. The hook `file-size.py` says it after an edit; CI's "Code size stays
+  within limits" refuses. "Links in the Markdown touched" is a CI job too.
+- **`check-links.py`** read an unfilled `](<!-- PROJECT ... -->)` as a broken link. As a required check it
+  would have refused every change to CLAUDE.md, in a copy too; such a target is no link now.
+- **`setup-check.py`** asks that no one may bypass the rules, no longer for a pull request before
+  merging (decision 5), and for "A track's breaks replay". **All six of the driver's own checks join
+  the required ones:** plan links, the case count, `Replaces:` lines, the style check, links and code
+  size. Each reports on every pull request and passes where there is nothing for it to check, so
+  requiring it costs a new project nothing, and one that is not required can merge red: in the driver
+  four of them were unrequired until its #374, and its #151 and #152 merged with the breaks replay red.
+  `OWN` stays, empty, for a project's own.
+- **`setup-check.yml`** runs it each Monday. It needs the secret `SETUP_CHECK_TOKEN` and fails without.
+- **`pre-push.py`** has a line for each check of the kit's workflows, the starter check among them. The
+  style command, the seen-red runner and the tracker's key are the repository's variables, read through
+  `gh`; one that cannot be read is a skip that says so, not taken for unset. `PROJECT_TESTS` holds the
+  project's commands. The driver's rule tests and its repeated runs under load are gone.
+  `--text-only` was in `close-evidence.py` already, and the template's boxes match the script.
+- **`pr-times.py`** starts at `counted_from.pr_times`, as the page's medians do, not at #435.
+- **The page.** A test job is "Project tests, shard N". The dashboard's tests are a group of their own,
+  run on every pull request; until now they counted as the tooling's.
+- **README.md** changes only where a test reads it or beside it: the branch rule, its list of checks,
+  and what `setup-check.py` looks at. The rest is pull request 8's.
+- **Checked.** The 50 test files under `tooling/` run 777 tests, 6 skipped (41 and 687 before); the
+  dashboard's 748 are unchanged in number, 1 skipped (3 before). `starter-check.py` passes its 5 steps.
+  Each tool ran once on the kit's empty state; `pr-times.py --first 118` timed 3 pull requests.
+- **Seen failing.** As copied, 5 of the 9 test files that came or changed failed, 16 failures and errors:
+  what only the driver has, or a part not there yet. `seen-red.py --base` gave a line for ten test files
+  and refused `test_spec_drift_stories.py`, for a value unittest shortens.
+- `broken: tests.yml's skeleton passes a project that has a Day and no tests → AssertionError: Lists differ: [0, 0] != [0, 1]`
+- `broken: a repository variable that cannot be read is taken for unset → AssertionError: '' is not None`
+- `broken: pre-push.py leaves the project's own tests out → AssertionError: '.' != '-q'`
+- `broken: any job named a shard is timed as the project's test job → AssertionError: Lists differ: ['Project tests, shard 1', 'Other tests, shard 1'] != ['Project tests, shard 1']`
+- `broken: setup-check.py does not ask for the links check → AssertionError: left unrequired and not reported: Links in the Markdown touched`
+- `broken: the README's rule lets administrators bypass the checks → AssertionError: False is not True`
+- `broken: the file-size hook is not in the settings → AssertionError: 0 != 1 : one PostToolUse entry runs file-size.py`
+- `broken: the pull request times start at the driver's #435 → AssertionError: 435 != 1`
+- `broken: the page says the dashboard's tests run only on some pull requests → AssertionError: {'gap': (0, True), 'dashboard': (2, False), 'tooling': (0, False)} != {'gap': (0, True), 'dashboard': (2, True), 'tooling': (0, False)}`
+- `broken: a placeholder not filled in is a broken link → AssertionError: Tuples differ: (2, ['<!--', 'gone.md']) != (1, ['gone.md'])`
+- **Mistakes of mine.** Two new tests were wrong: one compared with a value its own file replaces, and
+  one found `tests.yml` inside `spec-drift-tests.yml`, so it could not tell the two apart. `break.py`
+  refused both, since they failed without a break. The index still held two of the source project's
+  words; the starter check found them. A helper named `tests_job` was run as a test. A longer comment
+  took a listed file one line past its entry; `code-size.py` found it.
+- **Manifest rows corrected,** 18. `test_page_pr_times.py` and `check-links.py` were "as is" and changed
+  here: 166 as is and 91 with changes.
+- **Left for pull request 8.** README.md says the kit has no workflow for the project's tests, and does
+  not name `PROJECT_TESTS`, `SETUP_CHECK_TOKEN`, how to start the size list, or `pre-push.py`.
+  CLAUDE.md's "Before pushing" does not name `pre-push.py` or the size limits.
+- **Open.** The kit's own settings do not meet the new rule: `setup-check.py --kit` fails 8 of its 20
+  items, seven of them new (administrators may bypass, six checks not required) and
+  `TRACK_RED_RUNNER`, unset before too. The weekly run fails until the secret is there. From the merge
+  on, `publish-counts.py` finds `pr-times.py` and times this repository's last 50 pull requests. The
+  page's gate list does not show links, code size or the case count.

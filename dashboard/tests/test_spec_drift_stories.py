@@ -74,10 +74,10 @@ class TestInventoryTest(unittest.TestCase):
 
     def test_each_file_counts_in_the_first_group_that_names_it(self):
         groups = self.inventory(["dashboard/tests/test_dashboard_gap.py", "tests/test_once.py", "tests/unit/test_deep.py", "scripts/test_break.py"])
-        self.assertEqual({k: g["tests"] for k, g in groups.items()}, dict(project=4, gap=2, tooling=2))
-        self.assertEqual({k: g["files"] for k, g in groups.items()}, dict(project=2, gap=1, tooling=1))
+        self.assertEqual({k: g["tests"] for k, g in groups.items()}, dict(project=4, gap=2, dashboard=0, tooling=2))
+        self.assertEqual({k: g["files"] for k, g in groups.items()}, dict(project=2, gap=1, dashboard=0, tooling=1))
         # the project's own tests are told from the kit's: the merge graph counts the cited tests against them
-        self.assertEqual({k: g["own"] for k, g in groups.items()}, dict(project=True, gap=False, tooling=False))
+        self.assertEqual({k: g["own"] for k, g in groups.items()}, dict(project=True, gap=False, dashboard=False, tooling=False))
 
     def test_a_scripts_test_is_tooling_in_its_folder_and_beside_the_scripts(self):
         # The scripts' tests sit in tooling/tests/<folder>/; two are held beside their scripts (tooling/README.md).
@@ -90,10 +90,13 @@ class TestInventoryTest(unittest.TestCase):
         groups = self.inventory(["tooling/tests/guards/test_step_guard.py"])
         self.assertEqual((groups["tooling"]["files"], groups["tooling"]["tests"]), (1, 2))
 
-    def test_the_page_tests_in_their_folder_count_as_tooling(self):
+    def test_the_dashboards_tests_count_apart_and_run_on_every_pull_request(self):
         # The dashboard page's tests sit in dashboard/tests/dashboard_page/, run by dashboard/tests/test_dashboard_page.py.
-        groups = self.inventory(["dashboard/tests/dashboard_page/test_page_cell.py", "dashboard/tests/dashboard_page/page_harness.py"])
-        self.assertEqual((groups["tooling"]["files"], groups["tooling"]["tests"]), (1, 2))
+        # tests.yml runs them all, whatever changed; the tooling's run only when a file they read did.
+        groups = self.inventory(["dashboard/tests/dashboard_page/test_page_cell.py", "dashboard/tests/dashboard_page/page_harness.py",
+                                 "dashboard/tests/test_demo_data.py"])
+        self.assertEqual({k: (g["files"], "(tests.yml)" in g["when"]) for k, g in groups.items() if not g["own"]},
+                         dict(gap=(0, True), dashboard=(2, True), tooling=(0, False)))
 
     def test_a_project_names_its_own_groups_in_the_project_file_first_match_first(self):
         # As the driver's would read: its tests sit in driver/tests/, and the live ones run by hand only.
@@ -101,7 +104,7 @@ class TestInventoryTest(unittest.TestCase):
                                             ["driver", r"^(driver/)?tests/test_[^/]*\.py$", "Driver behaviour", "Every push"]]))
         groups = self.inventory(["driver/tests/test_once.py", "driver/tests/test_live_cli.py", "driver/tests/fake_docker.py"])
         self.assertEqual({k: (g["files"], g["own"]) for k, g in groups.items()},
-                         dict(live=(1, True), driver=(1, True), gap=(0, False), tooling=(0, False)))
+                         dict(live=(1, True), driver=(1, True), gap=(0, False), dashboard=(0, False), tooling=(0, False)))
 
     def test_only_a_test_method_of_a_class_counts(self):
         self.assertEqual(self.inventory(["tests/test_x.py"])["project"]["tests"], 2)

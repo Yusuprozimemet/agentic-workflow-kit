@@ -77,9 +77,9 @@ const PIPE = [
     { names: ["Track tests seen red"], inPr: true, does: "Re-runs each new criterion's test on main's code, when TRACK_RED_RUNNER is set." },
     { names: ["Style check"], inPr: true, does: "The style command again, in CI." },
     { names: ["Compose and Prometheus"], kit: true, subs: ["applies when the project has services"], does: "Every service is wired into compose and Prometheus. It applies when the project has services; with none, there is nothing for it to check." },
-    { names: ["Tests"], ci: "Tests", does: "tests.yml: the project's whole suite, on Linux." },
+    { names: ["Tests"], ci: "Tests", does: "tests.yml: the project's tests and the dashboard's, on Linux." },
     { names: ["Track breaks"], ci: "Track breaks", does: "track-breaks.yml: replays the pull request's broken: lines, and the Day's earlier tracks', on Linux on the merge commit; on every pull request, each closed Day's in-force break must still apply, and runs when the change touches it." },
-    { names: ["Dashboard tests"], ci: "Dashboard metric tests", does: "spec-drift-tests.yml: drift and gap move when they should, and token counts hold on Windows." },
+    { names: ["Tooling tests"], ci: "Dashboard metric tests", does: "spec-drift-tests.yml: the tests of the tools in tooling/, when the pull request touches what they read, and token counts hold on Windows." },
     { names: ["close-evidence --rehearse"], ci: "Evidence replay", pile: "rehearsal", subs: ["the closing PR"], does: "On the closing pull request only: replays the closing branch as its merge into main would, before the merge, locally and in CI (\"A closed day's evidence replays\")." }] },
   { name: "You", gates: [
     { names: ["Your merge"], merged: true, does: "main is protected: nothing lands without the checks passing and the maintainer's merge, the spec change, each track and the close alike." }] },

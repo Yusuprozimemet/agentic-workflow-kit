@@ -33,15 +33,17 @@ PROJECT_TESTS = "Tests pass"
 def fake(**answers):
     """A gh_api answering a set-up repository, with each keyword replacing one path's answer."""
     paths = {
-        "protection": (200, {"required_status_checks": {"contexts": list(setup_check.REQUIRED) + [PROJECT_TESTS]},
-                             "required_pull_request_reviews": {}}),
+        "protection": (200, {"required_status_checks": {"contexts": list(setup_check.CHECKED) + [PROJECT_TESTS]},
+                             "required_pull_request_reviews": {}, "enforce_admins": {"enabled": True}}),
         "rules": (200, []),
+        "ruleset": (200, {"id": 7, "bypass_actors": []}),
         "variable": (200, {"name": "TRACK_RED_RUNNER", "value": "pytest"}),
         "shared": (200, {"total_count": 0, "variables": []}),
         "pages": (200, {"build_type": "workflow", "html_url": "https://me.github.io/project/"}),
     }
     paths.update(answers)
     keys = {f"repos/{REPO}/branches/main/protection": "protection", f"repos/{REPO}/rules/branches/main": "rules",
+            f"repos/{REPO}/rulesets/7": "ruleset",
             f"repos/{REPO}/actions/variables/TRACK_RED_RUNNER": "variable",
             f"repos/{REPO}/actions/organization-variables": "shared", f"repos/{REPO}/pages": "pages"}
     return lambda path: paths[keys[path]]
@@ -60,33 +62,35 @@ class ProtectionTest(unittest.TestCase):
 
     def test_an_unprotected_main_fails_each_required_check_by_name(self):
         lines = setup_check.protection_lines(REPO, fake(protection=(404, ["gh: Branch not protected (HTTP 404)"])))
-        self.assertEqual(len(failed(lines)), len(setup_check.REQUIRED) + 2)
+        self.assertEqual(len(failed(lines)), len(setup_check.CHECKED) + 2)
         self.assertIn('main requires "A closed day\'s evidence replays": not required', failed(lines))
-        self.assertIn("main: a pull request before merging: not required", failed(lines))
 
     def test_one_missing_check_fails_that_line_alone(self):
-        contexts = [c for c in setup_check.REQUIRED if c != "Track tests seen red"] + [PROJECT_TESTS]
-        lines = setup_check.protection_lines(REPO, fake(protection=(
-            200, {"required_status_checks": {"contexts": contexts}, "required_pull_request_reviews": {}})))
+        contexts = [c for c in setup_check.CHECKED if c != "Track tests seen red"] + [PROJECT_TESTS]
+        lines = setup_check.protection_lines(REPO, fake(protection=(200, {
+            "required_status_checks": {"contexts": contexts}, "required_pull_request_reviews": {},
+            "enforce_admins": {"enabled": True}})))
         self.assertEqual(failed(lines), ['main requires "Track tests seen red": not required'])
 
     def test_a_ruleset_protects_main_as_well_as_classic_protection(self):
-        rules = [{"type": "pull_request", "parameters": {}},
+        rules = [{"type": "pull_request", "ruleset_id": 7, "parameters": {}},
                  {"type": "required_status_checks", "parameters": {"required_status_checks": [
-                     {"context": c} for c in setup_check.REQUIRED + (PROJECT_TESTS,)]}}]
+                     {"context": c} for c in setup_check.CHECKED + (PROJECT_TESTS,)]}}]
         lines = setup_check.protection_lines(REPO, fake(protection=(404, ["(HTTP 404)"]), rules=(200, rules)))
         self.assertEqual(failed(lines), [])
 
     def test_checks_named_in_the_checks_list_count(self):
-        checks = [{"context": c, "app_id": 15368} for c in setup_check.REQUIRED + (PROJECT_TESTS,)]
+        checks = [{"context": c, "app_id": 15368} for c in setup_check.CHECKED + (PROJECT_TESTS,)]
         lines = setup_check.protection_lines(REPO, fake(protection=(
-            200, {"required_status_checks": {"contexts": [], "checks": checks}, "required_pull_request_reviews": {}})))
+            200, {"required_status_checks": {"contexts": [], "checks": checks}, "required_pull_request_reviews": {},
+                  "enforce_admins": {"enabled": True}})))
         self.assertEqual(failed(lines), [])
 
     def test_the_kit_checks_alone_leave_the_project_tests_unrequired(self):
-        contexts = list(setup_check.REQUIRED + setup_check.OPTIONAL)
+        contexts = list(setup_check.CHECKED + setup_check.OPTIONAL)
         lines = setup_check.protection_lines(REPO, fake(protection=(
-            200, {"required_status_checks": {"contexts": contexts}, "required_pull_request_reviews": {}})))
+            200, {"required_status_checks": {"contexts": contexts}, "required_pull_request_reviews": {},
+                  "enforce_admins": {"enabled": True}})))
         self.assertEqual(failed(lines), ["main requires the project's tests: no required check beyond the kit's"])
 
     def test_a_setting_that_cannot_be_read_fails_and_says_why(self):
@@ -176,7 +180,31 @@ class CopiedListsTest(unittest.TestCase):
         for file in os.listdir(workflows):
             with open(os.path.join(workflows, file), encoding="utf-8") as f:
                 names |= {m.strip().strip('"') for m in re.findall(r"^    name: (.+)$", f.read(), re.M)}
-        self.assertEqual(set(setup_check.REQUIRED + setup_check.OPTIONAL) - names, set())
+        self.assertEqual(set(setup_check.CHECKED + setup_check.OPTIONAL) - names, set())
+
+    def test_the_breaks_replay_is_required_and_every_required_check_reports_on_every_pull_request(self):
+        # The driver's #151 and #152 merged with "A track's breaks replay" red: it ran, and nothing required it.
+        self.assertIn("A track's breaks replay", setup_check.REQUIRED)
+        # A required check that never starts on a pull request blocks its merge: no path or branch
+        # filter on the trigger, and no condition on the job but always().
+        workflows = os.path.join(ROOT, ".github", "workflows")
+        jobs = {}
+        for file in os.listdir(workflows):
+            if not file.endswith((".yml", ".yaml")):
+                continue
+            with open(os.path.join(workflows, file), encoding="utf-8") as f:
+                text = f.read()
+            trigger = re.search(r"^on:\n(.*?)^\S", text, re.M | re.S).group(1)
+            for job in re.split(r"(?m)^  (?=[\w-]+:\n)", text.split("\njobs:\n", 1)[1]):
+                name = re.search(r"^    name: (.+)$", job, re.M)
+                if name:
+                    jobs[name.group(1).strip().strip('"')] = (file, trigger, re.findall(r"^    if: (.+)$", job, re.M))
+        for check in setup_check.CHECKED:
+            file, trigger, conditions = jobs[check]
+            on_pr = re.search(r"^  pull_request:.*?\n(.*?)(?=^  \S|\Z)", trigger, re.M | re.S)
+            self.assertIsNotNone(on_pr, f"{check} ({file}) does not run on pull requests")
+            self.assertNotRegex(on_pr.group(1), r"(?m)^    (paths|paths-ignore|branches|branches-ignore):", f"{check} ({file})")
+            self.assertEqual([c for c in conditions if c.strip() != "always()"], [], f"{check} ({file})")
 
     def test_the_readme_rule_requires_the_same_checks(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:

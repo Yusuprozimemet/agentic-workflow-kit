@@ -3,9 +3,10 @@
     python tooling/start/setup-check.py [--repo owner/name]    # default: the repository gh sees here
     python tooling/start/setup-check.py --kit                  # the kit itself: its placeholders stay
 
-The items are the README's "Starting a project from it": on `main`, a pull request before merging
-and each check in REQUIRED required by name (classic branch protection or a ruleset, either
-counts), and one more required check, the project's own tests; the repository variable
+The items are the README's "Starting a project from it": on `main`, no one allowed to bypass
+the rules (no review is asked for: one maintainer cannot approve their own pull request), each check
+in REQUIRED and OWN required by name (classic branch protection or a ruleset, either counts), and one
+more required check, the project's own tests ("Tests" of tests.yml); the repository variable
 TRACK_RED_RUNNER set to a runner track-red.py knows, or a command holding `{test}`; GitHub Pages built by GitHub Actions; and no
 `<!-- PROJECT` placeholder left in a tracked Markdown file outside kit/ (in backticks, a placeholder
 is named, not left). The `PROJECT:` comments in code are notes that stay, and are not counted.
@@ -26,7 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-# The kit's checks a copy requires on `main`, by job name (README, "On GitHub").
+# The kit's checks a copy requires on `main`, by job name (README, "On GitHub"). Each reports on every
+# pull request and passes while the project has nothing for it to check.
 REQUIRED = (
     "Description uses the template",
     "Diff stays reviewable",
@@ -36,7 +38,18 @@ REQUIRED = (
     "Criteria keep their wording",
     "A closed day's evidence replays",
     "Track tests seen red",
+    "A track's breaks replay",
+    "Plan links quote the plan's words",
+    "A changed brief shows its case count",
+    "Replaces: lines name real earlier criteria",
+    "Style check",
+    "Links in the Markdown touched",
+    "Code size stays within limits",
 )
+# PROJECT: the project's own required checks beside those, by job name. Checked only when the
+# repository read is this checkout's origin, so another one read with --repo is not held to them.
+OWN = ()
+CHECKED = REQUIRED + OWN
 # Kit checks that are not required, so not the project's tests either.
 OPTIONAL = ("Every service is wired into compose and Prometheus",)
 RUNNERS = ("unittest", "pytest", "maven", "npm")  # track-red.py's RUNNERS
@@ -66,8 +79,36 @@ def unreadable(what, status, body):
     return [("FAIL", f"{what}: cannot read: {reason}")]
 
 
-def protection_lines(repo, gh):
-    """Pull request before merging and the required checks on `main`, from both kinds of rule."""
+def bypass_line(repo, gh, classic, rules):
+    """One line: no one may bypass the rules on `main`. Classic enforce_admins says so; so does a
+    ruleset whose bypass_actors is empty. The rulesets are read only when classic protection does
+    not say so already."""
+    ok = ("ok", "main: no one may bypass the rules")
+    if (classic.get("enforce_admins") or {}).get("enabled"):
+        return ok
+    unreadable_lines, hidden_lines = [], []
+    for rule in rules or []:
+        ruleset_id = rule.get("ruleset_id")
+        if rule.get("type") != "pull_request" or ruleset_id is None:
+            continue
+        status, body = gh(f"repos/{repo}/rulesets/{ruleset_id}")
+        if status != 200:
+            unreadable_lines.append(unreadable(f"main's ruleset {ruleset_id}", status, body)[0])
+        elif "bypass_actors" not in body:
+            hidden_lines.append(("FAIL", f"main's ruleset {ruleset_id}: cannot read: bypass_actors not shown (needs admin)"))
+        elif not body["bypass_actors"]:
+            return ok
+    if unreadable_lines:
+        return unreadable_lines[0]
+    if hidden_lines:
+        return hidden_lines[0]
+    return ("FAIL", 'main: administrators may bypass the rules; turn on "Do not allow bypassing the above settings"')
+
+
+def protection_lines(repo, gh, own=OWN):
+    """No bypass and the required checks on `main`, from both kinds of rule. No review is asked
+    for: one maintainer cannot approve their own pull request, so the required checks and the
+    auditors are the merge gate (CLAUDE.md)."""
     what = "branch protection on main"
     status, classic = gh(f"repos/{repo}/branches/main/protection")
     if status == 404:  # "Branch not protected": rulesets may still protect it
@@ -79,18 +120,15 @@ def protection_lines(repo, gh):
         return unreadable(what + " (rulesets)", status, rules)
     checks = (classic.get("required_status_checks") or {})
     required = set(checks.get("contexts") or []) | {c["context"] for c in checks.get("checks") or []}
-    pull_request = "required_pull_request_reviews" in classic
     for rule in rules or []:
-        if rule.get("type") == "pull_request":
-            pull_request = True
         if rule.get("type") == "required_status_checks":
             required |= {c["context"] for c in rule["parameters"]["required_status_checks"]}
-    lines = [("ok" if pull_request else "FAIL", "main: a pull request before merging"
-              + ("" if pull_request else ": not required"))]
-    for name in REQUIRED:
+    lines = [bypass_line(repo, gh, classic, rules)]
+    for name in REQUIRED + own:
         lines.append(("ok", f'main requires "{name}"') if name in required
                      else ("FAIL", f'main requires "{name}": not required'))
     others = sorted(required - set(REQUIRED) - set(OPTIONAL))
+    others = [o for o in others if o not in own]
     lines.append(("ok", "main requires the project's tests: " + ", ".join(f'"{o}"' for o in others)) if others
                  else ("FAIL", "main requires the project's tests: no required check beyond the kit's"))
     return lines
@@ -144,9 +182,21 @@ def placeholder_lines(root=ROOT, files=None, kit=False):
     return lines or [("ok", f"no {PLACEHOLDER} placeholder left in the Markdown files")]
 
 
-def report(repo, gh=gh_api, root=ROOT, files=None, kit=False):
-    return (protection_lines(repo, gh) + runner_line(repo, gh) + pages_line(repo, gh)
+def report(repo, gh=gh_api, root=ROOT, files=None, kit=False, own=OWN):
+    return (protection_lines(repo, gh, own) + runner_line(repo, gh) + pages_line(repo, gh)
             + placeholder_lines(root, files, kit))
+
+
+def repo_of(url):
+    """owner/name of a GitHub remote URL (https or ssh, with or without .git); None for another host."""
+    found = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url.strip())
+    return found.group(1) if found else None
+
+
+def origin_repo():
+    """owner/name of this checkout's origin on GitHub, from git alone; None when there is none."""
+    run = subprocess.run(["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True)
+    return repo_of(run.stdout) if run.returncode == 0 else None
 
 
 def current_repo():
@@ -164,7 +214,8 @@ def main(argv=None):
     if not repo:
         print("setup-check.py: no repository: pass --repo owner/name, or log gh in", file=sys.stderr)
         return 2
-    lines = report(repo, gh_api, kit=args.kit)
+    own = OWN if repo.lower() == (origin_repo() or "").lower() else ()
+    lines = report(repo, gh_api, kit=args.kit, own=own)
     for state, text in lines:
         print(f"{state:<4} {text}")
     failed = sum(state == "FAIL" for state, _ in lines)

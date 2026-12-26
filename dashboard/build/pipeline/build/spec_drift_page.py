@@ -310,13 +310,13 @@ def attach_abilities(index, stories):
 
 
 # What runs each test file, first match wins, as [key, pattern, label, when]: the project's own groups first
-# (dashboard/config.json, `test_groups`; with none named, tests/ as one group), then the kit's two, which
-# spec-drift-tests.yml runs: the dashboard's gap numbers, and tooling/tests/**/test_*.py with the dashboard's tests.
+# (dashboard/config.json, `test_groups`; with none named, tests/ as one group), then the kit's three.
 KIT_TESTS = (
     ("gap", r"^dashboard/tests/test_dashboard_gap\.py$", "The dashboard's gap numbers",
-     "On pull requests that touch the dashboard or a file its tests read (spec-drift-tests.yml)"),
-    ("tooling", r"^(scripts/(tests/)?|tooling/(tests/)?([^/]+/)?|dashboard/tests/(dashboard_page/)?)test_[^/]*\.py$", "Project tooling",
-     "On pull requests that touch a script, the dashboard or a file their tests read (spec-drift-tests.yml)"),
+     "On every pull request (tests.yml)"),
+    ("dashboard", r"^dashboard/tests/(dashboard_page/)?test_[^/]*\.py$", "The dashboard", "On every pull request (tests.yml)"),
+    ("tooling", r"^(scripts/(tests/)?|tooling/(tests/)?([^/]+/)?)test_[^/]*\.py$", "Project tooling",
+     "On pull requests that touch a script or a file its tests read (spec-drift-tests.yml)"),
 )
 
 

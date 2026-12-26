@@ -469,7 +469,7 @@ def demo():
         criteria_index=index, attention=attention,
         test_inventory=dict(total=46, unreadable=[], groups=[
             dict(key="project", label="The project's own tests", when="When the project's CI runs them", files=5, tests=31, own=True),
-            dict(key="gap", label="The dashboard's gap numbers", when="On pull requests that touch the dashboard", files=1, tests=3, own=False),
+            dict(key="gap", label="The dashboard's gap numbers", when="On every pull request", files=1, tests=3, own=False),
             dict(key="tooling", label="Project tooling", when="On pull requests that touch a script", files=2, tests=12, own=False)]),
         defect_recurrence=dict(defects=len(DEFECTS), with_id=len(DEFECTS),
                                recurrences=[dict(id="D2.1", same_as="D1.1")], problems=[]),
