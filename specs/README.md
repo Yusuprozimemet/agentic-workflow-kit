@@ -499,10 +499,11 @@ Replay finds a **merged closing commit**; the post-merge gate cannot block its o
 merge. What can is the rehearsal: on a pull request the same check, "A closed day's evidence
 replays", replays a closing branch (`day-NN/close-the-day`, `change/<slug>`) as its merge would
 be, and passes any other branch with "not a closing branch"; required in branch protection, it
-blocks a close whose evidence does not replay. Run it before opening the PR, on the committed
-branch: `python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`. With `--text-only`
-it reads the spec's `broken:` lines against the manifest and replays nothing; CI runs
-the whole of it. Unlike the replay after the merge, a rehearsal also fails a ticked `new`
+blocks a close whose evidence does not replay. Before opening the PR, on the committed branch,
+`pre-push.py --skip-tests` runs `close-evidence.py --rehearse` with `--text-only`: it reads the
+spec's `broken:` lines against the manifest and replays nothing. CI runs the whole of it; run that by
+hand (`python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`) only when CI's fails
+and its lines do not say why. Unlike the replay after the merge, a rehearsal also fails a ticked `new`
 criterion with no break to replay. A rehearsal does not
 replace the replay after the merge: `main` can move in between, and a squash merge is found by its
 title, which a rehearsal never sees. The workflow's manual dispatch accepts an optional

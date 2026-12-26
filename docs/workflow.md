@@ -1,7 +1,8 @@
 # How the work runs
 
 The rules are in [`CLAUDE.md`](../CLAUDE.md) and [`specs/README.md`](../specs/README.md). This page
-draws them: who does what, what triggers what, and how to start.
+draws them: who does what, what triggers what, and how to start. [`end-to-end.md`](end-to-end.md) draws
+the same loop with the dashboard's pipeline beside it.
 
 Three layers have to agree. [`plan.md`](../plan.md) is the goal, and changes rarely. The day specs
 in [`specs/`](../specs/) are the steps. The code is where the steps land.
@@ -14,7 +15,7 @@ flowchart LR
     S["Main session (Opus 5.5)<br/>specs, briefs, review,<br/>commits and PRs"]
     PA["plan-auditor<br/>big picture:<br/>plan ↔ specs ↔ code"]
     SA["spec-auditor<br/>one day:<br/>spec ↔ code"]
-    I["implementer (Haiku)<br/>code and tests<br/>from a brief"]
+    I["implementer<br/>code and tests<br/>from a brief"]
     CI["CI on GitHub<br/>tests, checks,<br/>400-line gate"]
     D["Dashboard<br/>dashboard/build/spec-drift.py"]
 
@@ -25,6 +26,8 @@ flowchart LR
     SA -- "findings, read-only" --> S
     S -- "brief" --> I
     I -- "diff, never commits" --> S
+    S -- "the brief, then the diff" --> TR["track-reviewer<br/>one track, twice:<br/>brief, then diff"]
+    TR -- "findings, read-only" --> S
     S -- "PR" --> CI
     CI -- "green or red" --> M
     S -- "after each merge" --> D
@@ -57,7 +60,7 @@ Not every change is a day. Take the lowest rung that qualifies, and say which in
 
 | Rung | Branch | Qualifies | Keeps |
 |---|---|---|---|
-| area branch | `<area>/<slug>` | no product behaviour changes: kit tooling, docs, dashboard, CI, plan | the branch and title rules, the diff limit, a seen-red test and a `broken:` line when the PR has a check |
+| area branch | `<area>/<slug>` | no product behaviour changes: kit tooling, docs, dashboard, CI, plan; a fix that changes only tests | the branch and title rules, the diff limit, a seen-red test and a `broken:` line when the PR has a check |
 | short spec | `change/<slug>` | one product behaviour, one PR, no contract test, frozen file or `Replaces:` | `S-<slug>.N` criteria, seen red, breaks, `Defect` lines, the behaviour index, the replay |
 | day spec | `day-NN/...` | plan work, and anything the rows above exclude | the auditors, tracks, the close, the blind relabel, the replay |
 
@@ -69,7 +72,7 @@ flowchart TD
     Phase -- yes --> PA1["plan-auditor<br/>does this phase still add up<br/>to the plan's outcome?"]
     Phase -- no --> SA
     PA1 --> SA["spec-auditor<br/>run every check on today's code,<br/>try to break each 'hold'"]
-    SA --> Fix["Main session: spec-change PR<br/>(plan-change PR if the plan is wrong)"]
+    SA --> Fix["Main session: spec-change PR<br/>(plan-change PR if the plan is wrong);<br/>spec-auditor rechecks what the fixes rewrote"]
     Fix --> W1{{"wait: 'merged'"}}
     W1 --> Track["Main session: one track PR<br/>from fresh main"]
     Track --> W2{{"wait: 'merged'"}}
@@ -80,7 +83,7 @@ flowchart TD
     Close --> W3{{"wait: 'merged'"}}
     W3 --> Dash2["refresh dashboard"]
     Dash2 --> Last{"Last day<br/>of the phase?"}
-    Last -- yes --> PA2["plan-auditor<br/>phase-end review<br/>(after the last phase:<br/>the three end-of-phase<br/>auditors too)"] --> Stop(["Stop. Report.<br/>Wait for the maintainer."])
+    Last -- yes --> PA2["plan-auditor<br/>phase-end review<br/>(after the last phase:<br/>the three end-of-phase<br/>auditors too),<br/>then the outside<br/>review's prompt"] --> Stop(["Stop. Report.<br/>Wait for the maintainer."])
     Last -- no --> Stop
 ```
 
@@ -89,13 +92,20 @@ flowchart TD
 | "start Day N", first day of a phase | plan-auditor, then spec-auditor | findings, then a spec-change or plan-change PR |
 | "start Day N", any other day | spec-auditor | findings, then a spec-change PR |
 | "merged" | dashboard refresh, then the next track or the closing PR | a PR, then wait |
-| "merged" on a phase's last closing PR | dashboard refresh, then the plan-auditor, phase-end review, on fresh `main` | a report; nothing starts until the maintainer says so |
+| "merged" on a phase's last closing PR | dashboard refresh, then the plan-auditor, phase-end review, on fresh `main`, and the outside review's prompt ([`outside-review.md`](outside-review.md)) for the maintainer to give a model outside the repository | a report and a prompt; nothing starts until the maintainer says so |
 | "merged" on the closing PR of <!-- PROJECT: the last phase, and what ends it --> | dashboard refresh, then the three end-of-phase auditors, independently, on fresh `main` | three reports for the maintainer; nothing is destroyed until they say so |
 | any time, by hand | either auditor | for example "use the plan-auditor on Phase 3" |
 
+The dashboard refresh needs no step from anyone. Every merge to `main` rebuilds the page from git and
+GitHub, and from the `dashboard-data` branch for what those do not hold: the sessions'
+counts, pushed from the maintainer's machine when a session starts or ends
+(`dashboard/build/publish-counts.py`), and the re-check rows, pushed after every merge by
+`.github/workflows/recheck.yml`. Nothing of that is committed to `main`, the close included. With the
+branch or one of its files missing, the page says so instead of drawing it.
+
 ## Starting, for someone new
 
-1. Clone the repository and open Claude Code in it. `CLAUDE.md` and the two agents load on
+1. Clone the repository and open Claude Code in it. `CLAUDE.md` and the agents load on
    their own; there is nothing to install for them.
 2. Read `plan.md`, then `specs/README.md`.
 3. Run `python dashboard/build/spec-drift.py --out spec-drift.json`, or open the dashboard (<!-- PROJECT: GitHub Pages URL -->), for the
