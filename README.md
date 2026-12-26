@@ -145,6 +145,10 @@ On GitHub, in this order:
   the dashboard, and without Pages the first push's Dashboard run fails at "Publish to Pages"
   (404).
 - A public repository, or a paid plan for Pages and branch protection on a private one.
+- Nothing to set up for the `dashboard-data` branch: the first session's hook creates it with
+  its first push (`dashboard/build/publish-counts.py`; it needs `gh`, logged in, to ask for the
+  page's rebuild). It holds the counts only this machine can make and the re-check rows, and is
+  never merged. Leave it unprotected: the hook and `recheck.yml` push to it.
 - Before Day 1, branch protection on `main`: a pull request before merging, and these checks
   required by name: "Description uses the template", "Diff stays reviewable", "Branch, title,
   commits and Jira keys agree", "Frozen files stay unedited", "Dashboard metric tests gate",
@@ -223,7 +227,7 @@ for this repository only:
   `kit/` named after it, and two of its day specs in [kit/examples/](kit/examples/), kept as
   references. They are not instructions for this repository. [kit/lessons/](kit/lessons/): the
   lessons its maintainer kept.
-- `kit/compare-page.py`: the source project's data drawn by this page, box by box, against a saved run.
 - `kit/starter-check.py`: what a copy starts with. It builds HEAD without `kit/` in a fresh
-  folder and checks that the dashboard builds and draws with no remote and that no line names the
-  source project. CI runs it on every pull request ("The starter names no project").
+  folder and checks that the dashboard builds with no remote, that the page boots on the data
+  built into it, and that no line names the source project. CI runs it on every pull request
+  ("The starter names no project").

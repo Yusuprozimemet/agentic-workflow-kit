@@ -22,8 +22,8 @@ what its tests need to pass and gets the rest of its edits in 5.
 
 | Part | Files | As is | With changes | Stays |
 |---|---|---|---|---|
-| agents, CI, docs, spec rules | 57 | 8 | 19 | 30 |
-| dashboard/ build, tests, top level | 93 | 66 | 27 | 0 |
+| agents, CI, docs, spec rules | 57 | 7 | 20 | 30 |
+| dashboard/ build, tests, top level | 93 | 67 | 26 | 0 |
 | dashboard/page/ | 50 | 37 | 10 | 3 |
 | tooling/ | 95 | 67 | 23 | 5 |
 | all | 295 | 178 | 79 | 38 |
@@ -55,7 +55,7 @@ Not in the table:
 
 | File | Kit's file | Treatment | PR | What it is, and what changes |
 |---|---|---|---|---|
-| `.claude/agents/agentic-engineering-auditor.md` | `.claude/agents/agentic-engineering-auditor.md` | with changes | 2, 8 | placeholders back at :3, :18, :24; "on a smaller model" restored (:29) |
+| `.claude/agents/agentic-engineering-auditor.md` | `.claude/agents/agentic-engineering-auditor.md` | with changes | 2, 4, 8 | placeholders back at :3, :18, :24; "on a smaller model" restored (:29); in PR 4 the counts it reads are on the `dashboard-data` branch (:35) |
 | `.claude/agents/architecture-auditor.md` | `.claude/agents/architecture-auditor.md` | with changes | 2, 8 | placeholders back at :3, :18, :28-30 |
 | `.claude/agents/brief-improver.md` | none | as is | 6 | new; drafts one change to an agent's brief, started by `improve-loop.py` |
 | `.claude/agents/defect-rater.md` | `.claude/agents/defect-rater.md` | as is | - | identical: nothing to bring |
@@ -70,11 +70,11 @@ Not in the table:
 | `.github/workflows/README.md` | `.github/workflows/README.md` | as is | - | identical: nothing to bring |
 | `.github/workflows/dashboard.yml` | `.github/workflows/dashboard.yml` | with changes | 4 | general: the `dashboard-data` header, timeouts; wording at :7 and :34 |
 | `.github/workflows/evidence.yml` | `.github/workflows/evidence.yml` | as is | 2 | paths and a 30-minute timeout |
-| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; in PR 3 also the nine 15-minute timeouts, numpy for the holds' parser and the requirements install before the seen-red run; comments at :48, :177, :279-280 |
-| `.github/workflows/recheck.yml` | none | as is | 4 | new; re-runs the breaks of criteria in force after each merge |
+| `.github/workflows/pr-checks.yml` | `.github/workflows/pr-checks.yml` | with changes | 2 to 7 | in steps: four new jobs (case count, plan links, links, code size) and the lost-asserts step, each with its tool; in PR 3 also the nine 15-minute timeouts, numpy for the holds' parser and the requirements install before the seen-red run; comments at :48, :177, :279-280; in PR 4 the plan-links job |
+| `.github/workflows/recheck.yml` | none | with changes | 4 | new; re-runs the breaks of criteria in force after each merge; as copied it failed after every merge where the branch holds no rows (`replay-history.py` exits 2 asking for `--since`): the kit's says so in a notice and re-checks nothing until the history is started by hand |
 | `.github/workflows/setup-check.yml` | none | with changes | 7 | new; weekly; :4 points at `docs/kit.md`; needs the secret `SETUP_CHECK_TOKEN` |
-| `.github/workflows/spec-drift-tests.yml` | `.github/workflows/spec-drift-tests.yml` | with changes | 2, 4 | the kit's `starter` job, which the driver removed, stays and is reworked for the new page |
-| `.github/workflows/tests.yml` | none | with changes | 4 | new; the project's own CI: the driver's job (:20-40) becomes a skeleton, the dashboard's job and the gate stay |
+| `.github/workflows/spec-drift-tests.yml` | `.github/workflows/spec-drift-tests.yml` | with changes | 2, 4 | the kit's `starter` job, which the driver removed, stays, with `kit/starter-check.py` reworked for the new page; the dashboard's tests stay in this workflow's required job, as one unittest run, until `tests.yml` arrives; the path filter names the new page, the pipeline and the files the tests read |
+| `.github/workflows/tests.yml` | none | with changes | 7 | new; the project's own CI: the driver's job (:20-40) becomes a skeleton, the dashboard's job and the gate stay; moved from PR 4 to 7, where item 142's order has it, with `pre-push.py`, `pr-times.py` and `setup-check.py`, which name its jobs; until then `spec-drift-tests.yml` runs the dashboard's tests |
 | `.github/workflows/track-breaks.yml` | none | with changes | 3 | new; runs `track-breaks.py` on every pull request; the kit installs numpy itself, which the driver's root `requirements.txt` names and the kit has no such file for |
 | `dashboard/README.md` | none | as is | 4 | new; the index of the build's modules |
 | `dashboard/__init__.py` | none | as is | 4 | new; empty |
@@ -114,9 +114,9 @@ Not in the table:
 | `dashboard/build/pipeline/sources/spec_drift_handoffs.py` | none | as is | 4 | new; reads the repository for the build |
 | `dashboard/build/pipeline/sources/spec_drift_plan.py` | none | with changes | 4, 5 | `REFERENCE` (:24) is the driver's first commit, `BACKFILL` (:21) its Days 1 to 10 |
 | `dashboard/build/pipeline/sources/spec_drift_specs.py` | none | as is | 4 | new; reads the repository for the build |
-| `dashboard/build/publish-counts.py` | none | with changes | 4, 5 | new; pushes the counts to `dashboard-data`; it always runs the driver's counter (:41-46), which becomes optional |
+| `dashboard/build/publish-counts.py` | none | with changes | 4, 5 | new; pushes the counts to `dashboard-data`; it always runs the driver's counter (:41-46), which becomes optional; done in PR 4 for both optional counters: a script that is not there is not run and nothing is said of it; the docstring (:17-19) still describes the driver's log |
 | `dashboard/build/spec-drift.py` | `scripts/spec-drift.py` | with changes | 4, 5 | the kit's 1,776 lines, here 360 over the pipeline; :272 lists `driver/tests/` |
-| `dashboard/config.json` | `spec-drift.config.json` | with changes | 2, 4 | the kit's `spec-drift.config.json` at its new place, with `test_count`; `frozen` (:9) goes back to `[]` |
+| `dashboard/config.json` | `spec-drift.config.json` | with changes | 2, 4 | the kit's `spec-drift.config.json` at its new place, with `test_count` (PR 4); `frozen` (:9) stays `[]` |
 | `dashboard/page/css/actogram.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/base.css` | none | as is | 4 | new; styles of the page |
 | `dashboard/page/css/budget.css` | none | as is | 4 | new; styles of the page |
@@ -187,33 +187,33 @@ Not in the table:
 | `dashboard/tests/test_dashboard_page.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_dashboard_words.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_data_contract.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_demo_data.py` | `scripts/test_demo_data.py` | with changes | 4, 5 | the kit's, grown; loads `driver-runs.py` (:144-165) |
-| `dashboard/tests/test_publish_counts.py` | none | with changes | 4, 5 | follows the optional driver counter (:129) |
+| `dashboard/tests/test_demo_data.py` | `scripts/test_demo_data.py` | with changes | 4, 5 | the kit's, grown; loads `driver-runs.py` (:144-165); in PR 4 that comparison is skipped where the counter is not |
+| `dashboard/tests/test_publish_counts.py` | none | with changes | 4, 5 | follows the optional driver counter (:129); in PR 4 a test that an absent counter is not run |
 | `dashboard/tests/test_spec_drift.py` | `scripts/test_spec_drift.py` | as is | 4 | the kit's, split and grown; builds its own repositories |
 | `dashboard/tests/test_spec_drift_data_branch.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_spec_drift_defects.py` | none | with changes | 4, 5 | opens the driver's `specs/agent-cases/` files (:267-272) and pins 16 cases (:288) |
+| `dashboard/tests/test_spec_drift_defects.py` | none | with changes | 4, 5 | opens the driver's `specs/agent-cases/` files (:267-272) and pins 16 cases (:288); in PR 4 the case sets are read where they exist and none is pinned; the `(16, 16)` thresholds (:288) wait for 5 |
 | `dashboard/tests/test_spec_drift_evidence.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_freeze.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_gh_list.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_handoffs.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_spec_drift_notebook.py` | none | with changes | 4, 5 | asserts the driver's Day 1 to 6 figures from its notebook (:91-104) |
-| `dashboard/tests/test_spec_drift_plan.py` | none | as is | 4 | new; builds its own fixtures |
+| `dashboard/tests/test_spec_drift_notebook.py` | none | with changes | 4 | asserts the driver's Day 1 to 6 figures from its notebook (:91-104); done in PR 4: the notebook on `main` reads with no problem, whatever Days it has measured |
+| `dashboard/tests/test_spec_drift_plan.py` | none | with changes | 4 | new; builds its own fixtures, and sets the Day 11 threshold and backfill itself, since `plan-links.py` starts at Day 1 in the kit |
 | `dashboard/tests/test_spec_drift_project.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_roadmap.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_score.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_spec_drift_speed.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_spec_drift_stories.py` | none | with changes | 4, 5 | wants 62 plain promises (:49-63) and 29 stories (:211-222) |
-| `dashboard/tests/test_spec_drift_view_cell.py` | none | with changes | 4, 5 | opens `specs/fixes.json` (:82-90): passes once the kit ships an empty one |
+| `dashboard/tests/test_spec_drift_stories.py` | none | with changes | 4, 5 | wants 62 plain promises (:49-63) and 29 stories (:211-222); in PR 4 neither count is pinned, and the template test is skipped until the template has its Ability: line (5) |
+| `dashboard/tests/test_spec_drift_view_cell.py` | none | as is | 4 | new; opens `specs/fixes.json` and `dashboard/page/fix-stations.json` (:82-90): passes unchanged on the kit's empty ones |
 | `dashboard/tests/test_views_actogram.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_budget_rings.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_citations.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_gel_protein.py` | none | with changes | 4, 5 | follows the abilities |
 | `dashboard/tests/test_views_gene.py` | none | as is | 4 | new; builds its own fixtures |
-| `dashboard/tests/test_views_learning.py` | none | with changes | 4, 5 | opens `specs/fixes.json` and the day specs (:244-254) |
+| `dashboard/tests/test_views_learning.py` | none | as is | 4 | new; opens `specs/fixes.json` and the day specs (:244-254): passes unchanged on the kit's empty record |
 | `dashboard/tests/test_views_merge.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_needs.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_one_day.py` | none | with changes | 4, 5 | its fixtures are built on Day 16 (:11-56) |
-| `dashboard/tests/test_views_pr_times.py` | none | with changes | 4, 5 | reads `tests.yml` for the driver's job (:173-178); rows numbered from 437 |
+| `dashboard/tests/test_views_pr_times.py` | none | with changes | 4, 5, 7 | reads `tests.yml` for the driver's job (:173-178); rows numbered from 437; in PR 4 the two tests that read `tests.yml` and `pr-times.py` are skipped until those arrive (7) |
 | `dashboard/tests/test_views_proofreading.py` | none | with changes | 4, 5 | follows the Day wording |
 | `dashboard/tests/test_views_recount.py` | none | as is | 4 | new; builds its own fixtures |
 | `dashboard/tests/test_views_reflex.py` | none | as is | 4 | new; follows graph 11 (decision 2) |
@@ -247,7 +247,7 @@ Not in the table:
 | `tooling/counts/driver-runs.py` | none | stays | - | counts the driver's run log; imports the `driver` package (:50-51) |
 | `tooling/counts/infra-summary.py` | `scripts/infra-summary.py` | as is | 2 | identical |
 | `tooling/counts/pr-times.py` | none | with changes | 7 | new; times each merged PR; `FIRST = 435` (:30) is the driver's PR number |
-| `tooling/counts/replay-history.py` | none | with changes | 4 | new; re-runs the breaks of criteria in force at each merge; `READS` (:88) names `driver` and `run-steps.py`, and the `DRIVER_LIVE_CLI` state (:31) |
+| `tooling/counts/replay-history.py` | none | with changes | 4 | new; re-runs the breaks of criteria in force at each merge; `READS` (:88) loses `driver`, `hooks`, `rules` and `run-steps.py`, and a project adds the folders its code is in; the live-only state (:31) is for any variable ending in LIVE_CLI, the driver's `DRIVER_LIVE_CLI` among them |
 | `tooling/gates/brief-check.py` | none | as is | 6 | new; checks the names and paths a brief gives against the tree |
 | `tooling/gates/case-count.py` | none | as is | 6 | new; a PR that edits a brief with cases must show its count |
 | `tooling/gates/check-links.py` | `scripts/check-links.py` | as is | 2 | paths only |
@@ -256,7 +256,7 @@ Not in the table:
 | `tooling/gates/criteria-wording.py` | `scripts/criteria-wording.py` | as is | 2 | paths only |
 | `tooling/gates/invariants.py` | `scripts/invariants.py` | as is | 3 | the kit's, grown: freezes from ticked `hold` criteria, moved frozen paths |
 | `tooling/gates/lost-asserts.py` | none | as is | 3 | new; warns on a removed test or assert, never fails |
-| `tooling/gates/plan-links.py` | none | with changes | 4 | new; checks `Plan:` lines against `specs/plan/promises.json`; `BACKFILL_DAYS` and `PLAN_LINES_FROM = 11` (:51-52), and the backfill file read at :160 |
+| `tooling/gates/plan-links.py` | none | with changes | 4, 5 | new; checks `Plan:` lines against `specs/plan/promises.json`; `PLAN_LINES_FROM` (:51-52) is 1, `BACKFILL_DAYS` the Days before it (none), and the backfill file (:160) is read only where there is such a Day; whether the threshold moves to `dashboard/config.json` with the others is settled in 5 |
 | `tooling/gates/pr-names.py` | `scripts/pr-names.py` | as is | 2 | paths only |
 | `tooling/gates/pre-push.py` | none | with changes | 7 | new; runs every CI check locally; `RULE_TESTS` (:63-64), the "Tests" line, ruff and `--runner unittest` are the driver's, and its lines must match the kit's workflows |
 | `tooling/gates/service-wiring.py` | `scripts/service-wiring.py` | as is | 2 | paths only |
@@ -291,7 +291,7 @@ Not in the table:
 | `tooling/tests/counts/test_driver_runs.py` | none | stays | - | follows `driver-runs.py` |
 | `tooling/tests/counts/test_infra_summary.py` | `scripts/test_infra_summary.py` | as is | 2 | paths only |
 | `tooling/tests/counts/test_pr_times.py` | none | as is | 7 | follows `pr-times.py` |
-| `tooling/tests/counts/test_replay_history.py` | none | with changes | 4 | follows `replay-history.py`: the `driver` path and `DRIVER_LIVE_CLI` tests (:200-206, :266-277) |
+| `tooling/tests/counts/test_replay_history.py` | none | with changes | 4 | follows `replay-history.py`: the key test changes a file under `tests/` (:200-206), and the live-only test takes a second variable (:266-277) |
 | `tooling/tests/gates/test_brief_check.py` | none | as is | 6 | follows `brief-check.py` |
 | `tooling/tests/gates/test_case_count.py` | none | as is | 6 | follows `case-count.py` |
 | `tooling/tests/gates/test_code_size.py` | none | with changes | 7 | follows `code-size.py`: the driver-import rule tests (:246-290, :355) |
@@ -299,7 +299,7 @@ Not in the table:
 | `tooling/tests/gates/test_diff_limit.py` | `scripts/test_diff_limit.py` | as is | 2 | paths only |
 | `tooling/tests/gates/test_invariants.py` | `scripts/test_invariants.py` | as is | 3 | follows `invariants.py` |
 | `tooling/tests/gates/test_lost_asserts.py` | none | as is | 3 | follows `lost-asserts.py` |
-| `tooling/tests/gates/test_plan_links.py` | none | with changes | 4 | follows `plan-links.py`: writes the driver's backfill file (:42) |
+| `tooling/tests/gates/test_plan_links.py` | none | with changes | 4 | follows `plan-links.py`: the driver's tests run on a scratch project that sets Day 11 and writes the backfill (:42); two more classes hold the kit's Day 1 and the repository's own run |
 | `tooling/tests/gates/test_pr_names.py` | `scripts/test_pr_names.py` | as is | 2 | paths only |
 | `tooling/tests/gates/test_pre_push.py` | none | with changes | 7 | follows `pre-push.py`: the driver's parts at :48-49, :145-153, :165, :269-320 |
 | `tooling/tests/gates/test_service_wiring.py` | `scripts/test_service_wiring.py` | as is | 2 | paths only |

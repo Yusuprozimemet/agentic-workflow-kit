@@ -3,7 +3,14 @@ name: Dashboard
 # Rebuilds the project dashboard after every merge to main and publishes it
 # to GitHub Pages, so anyone can see where the project stands without an
 # account. The page is dashboard/page/; dashboard/build/spec-drift.py --build fills in
-# the data from git history and the pull request list.
+# the data from git history and the pull request list, and reads what neither
+# holds from the dashboard-data branch: the sessions' counts, and a driver's where one runs the project,
+# pushed from the maintainer's machine (dashboard/build/publish-counts.py), and the
+# re-check rows, pushed by recheck.yml. Nothing of that is committed to main.
+# With the branch or a file on it missing, the page says so and draws none of it.
+#
+# A push to dashboard-data starts no workflow, so both publishers ask for this
+# one with workflow_dispatch after they push.
 #
 # Pull requests do not trigger it: the dashboard reports main, and running on
 # pull_request_target to show open PRs would run in the base repository's
@@ -24,6 +31,7 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
+  issues: read  # where a driver runs the project, its parked issues: how long each park waited (spec-drift.py)
   pages: write
   id-token: write
 
@@ -38,6 +46,7 @@ jobs:
   build:
     name: Build the page
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,7 +58,7 @@ jobs:
 
       - run: pip install numpy
 
-      # The replay report the page's evidence panel and "Needs attention" read: every closed day's
+      # The replay report the page's "Needs attention" list reads: every closed day's
       # checks, replayed on main as evidence.yml replays one close. A closing PR cannot commit it
       # (it needs the merged closing commit), and evidence.yml's artifacts hold one day each and expire;
       # so it is written here, into the workspace only, and never committed. A failed check is shown
@@ -99,6 +108,7 @@ jobs:
     name: Publish to Pages
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

@@ -4,17 +4,18 @@ starts with, made from HEAD.
 1. HEAD's files without kit/ in a fresh folder, `git init -b main`, one commit.
 2. No day specs: no specs/day-*.
 3. spec-drift.py --build with no GitHub remote writes the page, and stderr holds only its NO_REMOTE line.
-4. The page draws in node (test_spec_drift.py's drawn(page=)): no error, nothing logged, no panel failed or
-   drew NaN, Infinity or undefined (a page with no merged PR did, in seven boxes).
+4. The page boots in node on the data the build put in it (the dashboard's own harness,
+   dashboard/tests/dashboard_page/page_harness.py, boot): no error, nothing logged (a graph that cannot be
+   drawn says so there), and the example banner showing, since a copy has no day spec yet.
 5. No line names a project the kit was built from, except where EXEMPT says why.
 
     python kit/starter-check.py    # a line per step; on the first that fails, exit 1 with a last line naming it
 
 It needs what the page tests need: numpy and node. Its folder is a temporary one, removed after.
 """
-import ast
 import importlib.util
 import io
+import json
 import os
 import re
 import subprocess
@@ -42,35 +43,31 @@ EXEMPT = {
     "tooling/counts/infra-summary.py": "the infra panel's summary, off without an infra workflow (items 55, 56)",
     "tooling/tests/counts/test_infra_summary.py": "the infra summary's tests (items 55, 56)",
 }
-# And in dashboard/tests/test_spec_drift.py, PageProseTest.MARKERS alone: the words the page's prose must not hold.
-LISTED = ("dashboard/tests/test_spec_drift.py", "PageProseTest", "MARKERS")
+# The harness the page's tests share: it loads spec-drift.py and boots the page's script in node.
+HARNESS = os.path.join("dashboard", "tests", "dashboard_page", "page_harness.py")
 
 
 def git(cwd, *args):
     return subprocess.run(["git", "-C", cwd, *args], capture_output=True, check=True).stdout
 
 
-def listed_lines(copy):
-    """The line numbers of LISTED's assignment."""
-    path, cls, name = LISTED
-    with open(os.path.join(copy, path), encoding="utf-8") as f:
-        tree = ast.parse(f.read())
-    body = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls).body
-    node = next(n for n in body if isinstance(n, ast.Assign) and [t.id for t in n.targets] == [name])
-    return range(node.lineno, node.end_lineno + 1)
-
-
 def hits(copy):
     """Each line the marker search finds, outside the exemptions, as (path, line number)."""
     found = subprocess.run(["git", "-C", copy, "grep", "-n", "-I", "-i", "-E", "-e", MARKERS],
                            capture_output=True, encoding="utf-8", errors="replace").stdout
-    keep = listed_lines(copy)
     out = []
     for line in found.splitlines():
         path, n, _ = line.split(":", 2)
-        if path not in EXEMPT and not (path == LISTED[0] and int(n) in keep):
+        if path not in EXEMPT:
             out.append((path, int(n)))
     return out
+
+
+def page_data(page):
+    """The data the build wrote into the page: its one window.SPEC_DRIFT line."""
+    with open(page, encoding="utf-8") as f:
+        (line,) = re.findall(r"^window\.SPEC_DRIFT = (.*);$", f.read(), re.M)
+    return json.loads(line)
 
 
 def main():
@@ -90,7 +87,7 @@ def main():
             raise SystemExit(f"2. failed: {len(days)} day specs in specs/")
         print("2. no day specs")
 
-        spec = importlib.util.spec_from_file_location("starter_tests", os.path.join(copy, "dashboard", "tests", "test_spec_drift.py"))
+        spec = importlib.util.spec_from_file_location("starter_harness", os.path.join(copy, HARNESS))
         tests = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tests)
         page = os.path.join(tmp, "index.html")
@@ -105,18 +102,20 @@ def main():
                              f"stderr: {built.stderr.strip()[-300:]!r}")
         print("3. spec-drift.py --build wrote the page; stderr: the NO_REMOTE line alone")
 
-        error, panels, logged = tests.drawn(page=page)
-        failed = [box for box, html in panels.items() if re.search(r"This panel failed|NaN|Infinity|undefined", html)]
-        if error or logged or failed:
-            raise SystemExit(f"4. failed: error {error!r}, {len(logged)} logged, panels failed: {failed}")
-        print(f"4. the page draws {len(panels)} boxes: no error, nothing logged, no panel failed")
+        data = page_data(page)
+        booted = tests.boot(data)
+        banner = booted["banner"] or {}
+        if booted["error"] or booted["logged"] or not data.get("demo") or banner.get("hidden") is not False:
+            raise SystemExit(f"4. failed: error {booted['error']!r}, logged: {booted['logged'][:3]}, "
+                             f"example data: {data.get('demo')!r}, banner: {booted['banner']!r}")
+        print(f"4. the page boots on its {len(data)} keys of example data: no error, nothing logged, the banner shows")
 
         found = hits(copy)
         if found:
             named = sorted({path for path, _ in found})
             raise SystemExit(f"5. failed: {len(found)} lines in {len(named)} files name the source project: "
                              f"{', '.join(named)}")
-        print(f"5. no line names the source project outside the {len(EXEMPT) + 1} exemptions")
+        print(f"5. no line names the source project outside the {len(EXEMPT)} exemptions")
     print("starter check: 5 of 5 steps pass")
 
 

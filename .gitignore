@@ -3,14 +3,29 @@
 .evidence-cache.json
 spec-drift.json
 __pycache__/
+# what close-evidence.py --rehearse writes at the root before a closing PR
+evidence-rehearsal.json
 # the replay report the dashboard workflow writes before each build (tooling/close/close-evidence.py --all)
 dashboard/page/evidence-checks.json
+# what the dashboard-data branch holds, and only it (dashboard/build/publish-counts.py, recheck.yml): a copy
+# written here by running a counter by hand is never committed
+docs/dashboard/token-usage.json
+docs/dashboard/refusals.json
+docs/dashboard/gates.json
+docs/dashboard/sessions.json
+docs/dashboard/counted.json
+docs/dashboard/driver-runs.json
+docs/dashboard/replay-history.json
+docs/dashboard/pr-times.json
 
 # --- Bash output the hook saved in full (tooling/guards/cap-output.py) ---
 .claude/tool-output/
 
 # --- the step guard's marker: set on "merged", cleared by a new session (tooling/guards/step-guard.py) ---
 .claude/state/
+
+# --- a break's lock while it runs, and the copy break.py --restore leaves beside one it refused (tooling/breaks/break.py) ---
+/.break-active*
 
 # --- local secrets ---
 .env
