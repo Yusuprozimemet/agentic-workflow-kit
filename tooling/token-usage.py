@@ -2,10 +2,15 @@
 
 Reads the session transcripts Claude Code keeps on this machine (~/.claude/projects/<this
 repository's path>, subagents included) and writes totals only, no prompt or reply text, to
-dashboard/page/token-usage.json (tokens, their cost at list prices and the --tools counts per row), which dashboard/build/spec-drift.py puts on the dashboard. The
-transcripts live on the maintainer's machine, not in CI, so this runs locally and its output is
-committed; the closing PR of each day refreshes it. Beside it, gates.json holds each gate's runs and the
-tokens of the replies that ran it or read its result (gates()), and refusals.json the guards' refusals.
+docs/dashboard/token-usage.json (tokens, their cost at list prices, the part of it spent in replies that read
+over 150k tokens, and the --tools counts per row), which dashboard/build/spec-drift.py puts on the dashboard. The
+transcripts live on the maintainer's machine, not in CI, so this runs locally, started by
+dashboard/build/publish-counts.py from the session hooks, which pushes what it writes to the dashboard-data
+branch; nothing of it is committed to main. Beside it, gates.json holds each gate's runs and the
+tokens of the replies that ran it or read its result (gates()), refusals.json the guards' refusals,
+sessions.json each transcript's stretches of work on this machine's clock (sessions()), for the
+dashboard's tenth graph, one date on the clock, and counted.json the moment of this count, which
+the page gives as what the other four are counted up to.
 
     python tooling/token-usage.py
     python tooling/token-usage.py --simulate   # what shorter sessions, capped tool output or a Haiku operator would save
@@ -14,13 +19,16 @@ tokens of the replies that ran it or read its result (gates()), and refusals.jso
     python tooling/token-usage.py --compare    # main sessions' context per reply before and after the hooks landed
     python tooling/token-usage.py --compare --split 2026-11-03   # a second split; each side's replies per merged PR
     python tooling/token-usage.py --compare --repo ../bearing   # another repository's transcripts and merged PRs
+    python tooling/token-usage.py --compare --repo ../bearing --container ../agentic-workflow-driver/state/claude/projects   # also the driver container's sessions
 
 A reply is counted once, from its last line: a transcript repeats a reply's usage on every content
 block it streamed, and the usage is complete only on the last of those lines, so replies are keyed
 by message and request id and the last line per key wins. The day is the branch the session was on
-(day-17/track-d-... is Day 17); anything else (main, tooling/, docs/) has no day. Claude Code
-deletes transcripts after cleanupPeriodDays (30 by default), so an entry already in the file is
-never lowered: each count keeps the larger of the file's and the transcripts'.
+(day-17/track-d-... is Day 17); anything else (main, tooling/, docs/) has no day. Beside it, each row
+carries the part of the work its dollars belong to (family(), homes()): a reply on a branch goes with
+that branch's family, and a reply on main with the family its session spent the most dollars on. Claude
+Code deletes transcripts after cleanupPeriodDays (30 by default), so what the file holds is never
+lowered (merge()): a date's rows are replaced only by a count that holds at least as much.
 """
 import argparse
 import collections
@@ -34,23 +42,32 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.normpath(os.path.join(HERE, os.pardir, "dashboard", "page", "token-usage.json"))
+OUT = os.path.normpath(os.path.join(HERE, os.pardir, "docs", "dashboard", "token-usage.json"))
 FIELDS = ("input", "cache_write", "cache_read", "output", "replies")
 TOOL_FIELDS = ("bash", "cut", "reads", "whole")
 DAY_BRANCH = re.compile(r"^day-(\d+)/")
 DATED = re.compile(r"-\d{8}$")
+GAP = datetime.timedelta(minutes=5)  # sessions(): a stretch of work ends when nothing is written for longer
 CUTS = (100_000, 200_000, 300_000)
 PEAK = 150_000  # --compare: the share of sessions whose peak passed it, and of cost in replies above it
+# A row's dollars spent in replies that read a context over PEAK, the part one session per step is meant to
+# save (graph 8). A row counted before this field, whose transcripts are gone, has none: unknown, not zero.
+PAST = f"cost_past_{PEAK // 1000}k"
 CAPS = (2_000, 5_000)
-HOOKS_DAY = datetime.date(2026, 11, 2)  # read-guard.py and cap-output.py landed this day: --compare splits the replies at it
+RUN_MIN = datetime.timedelta(minutes=1)  # sessions(): a wait on a shell command this long or longer is drawn on the page
+SHELLS = ("Bash", "PowerShell")
+RUN_KINDS = (("tests", re.compile(r"unittest|test-parallel\.py|pytest|\btest_\w+\.py|seen-red\.py|break\.py|evidence\.py")),
+             ("checks", re.compile(r"\bgh\s+(?:pr\s+checks|run\s+watch)\b")))
+HOOKS_DAY =datetime.date(2026, 11, 2)  # read-guard.py and cap-output.py landed this day: --compare splits the replies at it
 TOOL_LIMIT = 8_000  # read-guard.py's LIMIT: a whole Read of a file over it is refused
 CUT_AT = 3_000  # cap-output.py's KEEP: its cut marker follows the head, this many characters in
-# List prices in dollars per million tokens: input, cache write for 5 minutes (1.25x input) and for
-# 1 hour (2x), cache read, output. From the claude-api skill's model table (cached 2026-10-06) and its
-# prompt-caching notes; a cache read the skill gives no figure for is 0.1x input. A model not here costs 0.
+# List prices in dollars per million tokens: input, cache write for 5 minutes (1.25x input) and for 1 hour (2x), cache read, output. From the claude-api
+# skill's model table (cached 2026-10-06) and its prompt-caching notes; a cache read the skill gives no figure for is 0.1x input. A model not here costs 0.
 PRICES_CHECKED = "2026-11-02"
 PRICES = {
+    "claude-fable-5-2": (8, 10, 16, 0.20, 40),  # this row checked 2026-11-10
     "claude-fable-5-1": (10, 12.5, 20, 0.25, 50),
+    "claude-opus-5-6": (4, 5, 8, 0.20, 20),  # from a session's own costBasis "list" figure, 2026-12-24
     "claude-opus-5-5": (4, 5, 8, 0.20, 20),
     "claude-opus-5": (5, 6.25, 10, 0.50, 25),
     "claude-sonnet-5-5": (2, 2.5, 4, 0.20, 10),
@@ -79,7 +96,7 @@ def long_path(path):
     return "\\\\?\\" + os.path.abspath(path)
 
 
-def transcripts(root, repo=None):
+def transcripts(root, repo=None, container=None):
     # Claude Code names a project's folder after its path, every character but letters and digits
     # turned into "-"; a worktree of the repository, under its .claude/worktrees/, gets the same name
     # and "--". A sibling folder whose name only starts with this one's is another project.
@@ -89,6 +106,9 @@ def transcripts(root, repo=None):
         base = os.path.basename(folder).lower()
         if base == name or base.startswith(name + "--"):
             yield from glob.glob(os.path.join(folder, "**", "*.jsonl"), recursive=True)
+    # container is the driver's <state>/claude/projects (--container); its Claude Code runs in /work, so its sessions are under -work.
+    if container:
+        yield from glob.glob(os.path.join(long_path(container), "-work", "**", "*.jsonl"), recursive=True)
 
 
 def agent(path):
@@ -111,11 +131,41 @@ def reply(entry):
     return msg
 
 
-def row_key(entry, who):
-    # The row a reply or a tool call counts toward: its local date, the day of its branch, its model and its agent.
+def family(branch):
+    # The part of the work a branch belongs to: ("day", N) for day-NN/..., (its first word, None) for any
+    # other branch with a "/", and None for main or a branch with no "/", which says nothing of the work.
+    day = DAY_BRANCH.match(branch or "")
+    if day:
+        return ("day", int(day.group(1)))
+    return (branch.split("/")[0], None) if "/" in (branch or "") else None
+
+
+def session(entry, path):
+    # The session a line belongs to. A subagent's lines carry its parent's id; a line with none takes
+    # it from the path: <id>.jsonl, or the folder above subagents/.
+    folder = os.path.dirname(path)
+    sub = os.path.basename(folder) == "subagents"
+    return entry.get("sessionId") or (os.path.basename(os.path.dirname(folder)) if sub else os.path.basename(path)[:-len(".jsonl")])
+
+
+def homes(replies):
+    # Each session's home, from its (session, entry) replies: the family it spent the most dollars on.
+    # A session that never left main has none. Sorted first, so two families with equal dollars give the same home each count.
+    spent = collections.defaultdict(lambda: collections.defaultdict(float))
+    for sid, entry in replies:
+        part = family(entry.get("gitBranch"))
+        if part:
+            spent[sid][part] += cost(entry["message"].get("model"), entry["message"].get("usage") or {})
+    return {sid: max(sorted(by), key=by.get) for sid, by in spent.items()}
+
+
+def row_key(entry, who, home=None):
+    # The row a reply or a tool call counts toward: its local date, the day of its branch, its model and its
+    # agent, then the part its dollars belong to: its branch's family, else its session's home, else main.
     when = datetime.datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00"))
     day = DAY_BRANCH.match(entry.get("gitBranch") or "")
-    return (when.astimezone().date().isoformat(), int(day.group(1)) if day else None, DATED.sub("", entry["message"].get("model") or ""), who)
+    return (when.astimezone().date().isoformat(), int(day.group(1)) if day else None, DATED.sub("", entry["message"].get("model") or ""),
+            who) + (family(entry.get("gitBranch")) or home or ("main", None))
 
 
 def tool_blocks(entry, calls, cut):
@@ -158,7 +208,9 @@ def cost(model, usage):
 
 def count(files):
     # The usage is complete only on a reply's last line, so the last line per key overwrites the others.
-    replies, totals = {}, collections.defaultdict(lambda: dict.fromkeys(FIELDS + TOOL_FIELDS + ("cost",), 0))
+    # A row needs its session's home, known only once every file is read: the tool calls wait for it,
+    # each kept as the three things row_key() reads and its four counts, not its whole line.
+    replies, called, totals = {}, [], collections.defaultdict(lambda: dict.fromkeys(FIELDS + TOOL_FIELDS + ("cost",), 0))
     for path in files:
         who = agent(path)
         calls, cut = {}, {}
@@ -171,30 +223,33 @@ def count(files):
                 tool_blocks(entry, calls, cut)
                 msg = reply(entry)
                 if msg is not None:
-                    replies[(msg.get("id"), entry.get("requestId"))] = (who, entry)
+                    replies[(msg.get("id"), entry.get("requestId"))] = (who, session(entry, path), entry)
         for tid, (name, args, entry) in calls.items():
             if reply(entry) is None:
                 continue
-            t = totals[row_key(entry, who)]
-            if tid in cut:
-                t["bash"] += 1
-                t["cut"] += int(cut[tid])
-            reads, whole = read_size(name, args)
-            t["reads"] += reads
-            t["whole"] += whole
-    for who, entry in replies.values():
+            slim = dict(timestamp=entry["timestamp"], gitBranch=entry.get("gitBranch"), message=dict(model=entry["message"].get("model")))
+            called.append((who, session(entry, path), slim, (int(tid in cut), int(cut.get(tid, False))) + read_size(name, args)))
+    home = homes((sid, entry) for _, sid, entry in replies.values())
+    for who, sid, entry, counts in called:
+        t = totals[row_key(entry, who, home.get(sid))]
+        for k, n in zip(TOOL_FIELDS, counts):
+            t[k] += n
+    for who, sid, entry in replies.values():
         usage = entry["message"]["usage"]
-        t = totals[row_key(entry, who)]
+        t = totals[row_key(entry, who, home.get(sid))]
         t["input"] += usage.get("input_tokens", 0)
         t["cache_write"] += usage.get("cache_creation_input_tokens", 0)
         t["cache_read"] += usage.get("cache_read_input_tokens", 0)
         t["output"] += usage.get("output_tokens", 0)
         t["replies"] += 1
-        t["cost"] += cost(entry["message"].get("model"), usage)
+        spent = cost(entry["message"].get("model"), usage)
+        context = usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0) + usage.get("cache_read_input_tokens", 0)
+        t["cost"] += spent
+        t[PAST] = t.get(PAST, 0) + (spent if context > PEAK else 0)
     return totals
 
 
-# The gates (dashboard/page/gates.json): an auditor's whole run, and in any session the scripts that run
+# The gates (docs/dashboard/gates.json): an auditor's or a track-reviewer's whole run, and in any session the scripts that run
 # seen red, a break on purpose and the evidence replay, and a call a guard refused. A refusal's result
 # starts with the hook's command, which names the guard's script.
 GATE_SCRIPT = (("seen red", re.compile(r"\bseen-red\.py\b")), ("break on purpose", re.compile(r"\bbreak\.py\b")),
@@ -212,11 +267,13 @@ def gate_of_call(name, args):
 
 def gates(files):
     """Per (date, day, gate): its runs, and the replies that made its call or read what the call
-    returned, with their context, output and cost. Every reply of an auditor's run is the auditors'.
-    A reply counts toward one gate: the first its own calls name, else the one whose result it reads."""
+    returned, with their context, output and cost. Every reply of an auditor's run is the auditors', and every reply
+    of a track-reviewer's run is the track-reviewer's. A reply counts toward one gate: the first its own calls name,
+    else the one whose result it reads."""
     rows = collections.defaultdict(lambda: dict.fromkeys(GATE_FIELDS, 0))
     for path in files:
-        auditor = agent(path).endswith("-auditor")
+        kind = agent(path)
+        run = "auditors" if kind.endswith("-auditor") else "track-reviewer" if kind == "track-reviewer" else None
         last, own, of_call, calls = {}, {}, {}, {}
         with open(path, encoding="utf-8") as f:
             for line in f:
@@ -243,18 +300,128 @@ def gates(files):
         order = list(last)
         where = lambda key, g: row_key(last[key], None)[:2] + (g,)
         for i, key in enumerate(order):
-            g = "auditors" if auditor else own.get(key) or (own.get(order[i - 1]) if i else None)
+            g = run or own.get(key) or (own.get(order[i - 1]) if i else None)
             if g:
                 usage, t = last[key]["message"]["usage"], rows[where(key, g)]
                 t["replies"] += 1
                 t["context"] += sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
                 t["output"] += usage.get("output_tokens", 0)
                 t["cost"] += cost(last[key]["message"].get("model"), usage)
-        for tid, g in ([] if auditor else calls.items()):
+        for tid, g in ([] if run else calls.items()):
             rows[where(of_call[tid], g)]["runs"] += 1
-        if auditor and order:
-            rows[where(order[0], "auditors")]["runs"] += 1
+        if run and order:
+            rows[where(order[0], run)]["runs"] += 1
     return rows
+
+
+def run_kind(command):
+    # What a shell command the session waited on was: its tests (a break, a seen-red run and a replay
+    # run tests too), GitHub's checks on a pull request, or anything else.
+    return next((kind for kind, pattern in RUN_KINDS if pattern.search(command)), "other")
+
+
+def waited(runs):
+    """The time a stretch spent waiting on shell commands, as [start, end, kind] pieces in order that
+    never overlap: calls made in one reply run side by side, and a moment two of them share counts
+    once, as the first kind in RUN_KINDS that was running."""
+    order = [kind for kind, _ in RUN_KINDS] + ["other"]
+    edges, pieces = sorted({t for start, end, _ in runs for t in (start, end)}), []
+    for a, b in zip(edges, edges[1:]):
+        on = [kind for start, end, kind in runs if start <= a and b <= end]
+        if not on:
+            continue
+        kind = min(on, key=order.index)
+        if pieces and pieces[-1][1] == a and pieces[-1][2] == kind:
+            pieces[-1][1] = b
+        else:
+            pieces.append([a, b, kind])
+    return pieces
+
+
+def sessions(files):
+    """Each transcript's stretches of work, for docs/dashboard/sessions.json: a stretch runs from one
+    line's timestamp to the next while no gap is longer than GAP, and carries its agent, the day of
+    its branch and its replies, counted once each. A tool's result is a line too, so a test suite that
+    runs for four minutes keeps the stretch whole; one that runs for six does as well, since a shell
+    command the session is waiting on is work and not a gap. `ran` is the seconds of the stretch spent
+    waiting on such commands, by kind, and `runs` the waits of RUN_MIN or longer, which the page draws.
+    A command sent to the background returns at once and is not counted. The stamps are written on this
+    machine's clock, with its offset, so the page can show the maintainer's day and not the reader's."""
+    rows = []
+    for path in files:
+        who, stamps, calls, runs = agent(path), [], {}, []
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    entry = json.loads(line)
+                    when = datetime.datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00"))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                msg = reply(entry)
+                stamps.append((when, entry.get("gitBranch") or "", (msg.get("id"), entry.get("requestId")) if msg else None))
+                content = (entry.get("message") or {}).get("content")
+                for b in content if isinstance(content, list) else ():
+                    if not isinstance(b, dict):
+                        continue
+                    args = b.get("input") or {}
+                    if b.get("type") == "tool_use" and entry.get("type") == "assistant" and b.get("name") in SHELLS and not args.get("run_in_background"):
+                        calls[b.get("id")] = (when, run_kind(str(args.get("command") or "")))
+                    elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                        asked, kind = calls.pop(b.get("tool_use_id"))
+                        if when > asked:
+                            runs.append((asked, when, kind))
+        long_runs = [(a, b) for a, b, _ in runs if b - a > GAP]
+        stretches = []
+        for when, branch, key in sorted(stamps, key=lambda s: s[0]):
+            end = stretches[-1]["end"] if stretches else None
+            if stretches and (when - end <= GAP or any(a <= end and when <= b for a, b in long_runs)):
+                stretches[-1]["end"] = max(end, when)
+            else:
+                stretches.append(dict(start=when, end=when, branch=branch, replies=set()))
+            if key:
+                stretches[-1]["replies"].add(key)
+        stamp = lambda t: t.astimezone().isoformat(timespec="seconds")
+        for s in stretches:
+            start, day = s["start"].astimezone(), DAY_BRANCH.match(s["branch"])
+            row = {"date": start.date().isoformat(), "day": int(day.group(1)) if day else None, "agent": who,
+                   "from": stamp(start), "to": stamp(s["end"]), "replies": len(s["replies"])}
+            pieces = waited([r for r in runs if s["start"] <= r[0] and r[1] <= s["end"]])
+            if pieces:
+                ran = collections.Counter()
+                for a, b, kind in pieces:
+                    ran[kind] += (b - a).total_seconds()
+                row["ran"] = {kind: round(seconds) for kind, seconds in sorted(ran.items()) if round(seconds)}
+                row["runs"] = [[stamp(a), stamp(b), kind] for a, b, kind in pieces if b - a >= RUN_MIN]
+            rows.append(row)
+    return rows
+
+
+def write_sessions(out, rows):
+    """The stretches beside those already in out, as token-usage.json keeps its rows: a stretch is its
+    agent and start, and the later end and the larger count win, since a session can go on after it
+    was counted and Claude Code deletes old transcripts. What a stretch waited on is this count's. A
+    stretch in out that this count did not make, and that lies inside one it did make for the same
+    agent, is dropped: it was written before a long command joined its two halves."""
+    kept = {}
+    if os.path.exists(out):
+        with open(out, encoding="utf-8") as f:
+            kept = {(r["agent"], r["from"]): r for r in json.load(f)}
+    made, at = {(r["agent"], r["from"]) for r in rows}, datetime.datetime.fromisoformat
+    for r in rows:
+        k = kept.setdefault((r["agent"], r["from"]), r)
+        k["to"], k["replies"] = max(k["to"], r["to"]), max(k["replies"], r["replies"])
+        k.update({f: r[f] for f in ("ran", "runs") if f in r})
+    spans = [(agent, at(kept[agent, start]["from"]), at(kept[agent, start]["to"])) for agent, start in made]
+    for key in [k for k in kept if k not in made]:
+        a, b = at(kept[key]["from"]), at(kept[key]["to"])
+        if any(agent == key[0] and start <= a and b <= end for agent, start, end in spans):
+            del kept[key]
+    if not kept:
+        return
+    out_rows = sorted(kept.values(), key=lambda r: (r["from"], r["agent"]))
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out_rows) + "\n]\n")
+    print(f"{out}: {len(out_rows)} stretches of work over {len({r['date'] for r in out_rows})} dates")
 
 
 def contexts(path):
@@ -619,6 +786,38 @@ def report_route(s):
           " work over or reads a summary back, and the reply after a mechanical one keeps the same output")
 
 
+def written_part(r):
+    # The part of a row already in the file. One written before parts were counted: a Day's row is that
+    # Day's, since its day came from its own branch; one with no day is placed nowhere (None, None).
+    return (r["part"], r["part_day"]) if "part" in r else ("day", r["day"]) if r["day"] is not None else (None, None)
+
+
+def merge(totals, kept):
+    """Put the rows already written into this count's, never lowering what the file holds. A session's
+    replies on main change part when it later opens a branch, so the larger of each row would count
+    them twice: the rows are merged by date, day, model and agent instead. Where this count's rows
+    of such a group hold at least the written ones' tokens, replies and dollars (0.001 for the four
+    decimals a row is written with), every transcript is still here and this count's rows stand.
+    Otherwise transcripts are gone and each part keeps the larger of each count, as before parts; a
+    written row with no part and no day keeps what it has beyond this count's rows of its group."""
+    every = FIELDS + TOOL_FIELDS + ("cost", PAST)
+    gained, written = collections.defaultdict(lambda: dict.fromkeys(every, 0)), collections.defaultdict(list)
+    for key, t in totals.items():
+        for k in every:
+            gained[key[:4]][k] += t.get(k, 0)
+    for r in kept:
+        written[(r["date"], r["day"], r["model"], r["agent"])].append(r)
+    for group, rows in written.items():
+        got = gained[group]
+        if all(got[k] + 0.001 >= sum(r.get(k, 0) for r in rows) for k in FIELDS + ("cost",)):
+            continue
+        for r in rows:
+            part = written_part(r)
+            t = totals[group + part]
+            for k in (k for k in every if k != PAST or PAST in t or PAST in r):
+                t[k] = max(t.get(k, 0), r.get(k, 0)) if "part" in r or part[0] else max(0, r.get(k, 0) - got[k])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--transcripts", default=os.path.join(os.path.expanduser("~"), ".claude", "projects"))
@@ -634,6 +833,8 @@ def main():
                     help="with --compare: a second date to split the replies at, such as the day a change landed")
     ap.add_argument("--repo", metavar="PATH",
                     help="with --compare or --tools: read that repository's transcripts and merged pull requests, not this one's")
+    ap.add_argument("--container", metavar="DIR",
+                    help="with --compare or --tools: also read the driver container's transcripts, under DIR/-work (its <state>/claude/projects)")
     ap.add_argument("--since", type=moment, metavar="DATE",
                     help="with --simulate or --tools: count only the sessions started at or after this date or time")
     args = ap.parse_args()
@@ -643,14 +844,16 @@ def main():
         ap.error("--split needs --compare")
     if args.repo and not (args.compare or args.tools):
         ap.error("--repo needs --compare or --tools: token-usage.json counts this repository only")
+    if args.container and not (args.compare or args.tools):
+        ap.error("--container needs --compare or --tools: token-usage.json counts this repository only")
     if args.compare:
         splits = tuple(sorted({HOOKS_DAY, args.split or HOOKS_DAY}))
-        sides = compare([p for p in transcripts(args.transcripts, args.repo) if agent(p) == "main"], splits)
+        sides = compare([p for p in transcripts(args.transcripts, args.repo, args.container) if agent(p) == "main"], splits)
         per_pr(sides, merged_prs(args.repo))
         report_compare(sides, splits)
         return
     if args.tools:
-        report_tools(tools(transcripts(args.transcripts, args.repo), args.since))
+        report_tools(tools(transcripts(args.transcripts, args.repo, args.container), args.since))
         return
     if args.simulate:
         paths = [p for p in transcripts(args.transcripts) if agent(p) == "main" and after(p, args.since)]
@@ -662,21 +865,17 @@ def main():
     if os.path.exists(args.out):
         with open(args.out, encoding="utf-8") as f:
             kept = json.load(f)
-        for r in (r for r in kept if "agent" in r):
-            t = totals[(r["date"], r["day"], r["model"], r["agent"])]
-            for k in FIELDS:
-                t[k] = max(t[k], r[k])
-            for k in TOOL_FIELDS + ("cost",):
-                t[k] = max(t[k], r.get(k, 0))
+        merge(totals, [r for r in kept if "agent" in r])
         # A row written before agents were counted holds every agent's tokens: what it has beyond
         # the agents counted for its date, day and model is kept as unknown, not given to one of them.
         for r in (r for r in kept if "agent" not in r):
             counted = [t for key, t in totals.items() if key[:3] == (r["date"], r["day"], r["model"])]
-            t = totals[(r["date"], r["day"], r["model"], "unknown")]
+            t = totals[(r["date"], r["day"], r["model"], "unknown") + written_part(r)]
             for k in FIELDS:
                 t[k] += max(0, r[k] - sum(c[k] for c in counted))
-    rows = [dict(date=d, day=n, model=m, agent=a, **dict(t, cost=round(t["cost"], 4))) for (d, n, m, a), t in totals.items()]
-    rows.sort(key=lambda r: (r["date"], r["day"] or 0, r["model"], r["agent"]))
+    rows = [dict(date=d, day=n, model=m, agent=a, part=p, part_day=pn, **{k: round(v, 4) if k in ("cost", PAST) else v for k, v in t.items()})
+            for (d, n, m, a, p, pn), t in totals.items()]
+    rows.sort(key=lambda r: (r["date"], r["day"] or 0, r["model"], r["agent"], r["part"] or "", r["part_day"] or 0))
     with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n")
     out = sum(r["output"] for r in rows)
@@ -684,6 +883,17 @@ def main():
           f"${sum(r['cost'] for r in rows):,.2f} at the list prices checked {PRICES_CHECKED}")
     write_refusals(os.path.join(os.path.dirname(args.out), "refusals.json"))
     write_gates(os.path.join(os.path.dirname(args.out), "gates.json"), gates(files))
+    write_sessions(os.path.join(os.path.dirname(args.out), "sessions.json"), sessions(files))
+    write_counted(os.path.join(os.path.dirname(args.out), "counted.json"))
+
+
+def write_counted(out, now=None):
+    """When this count was made, on this machine's clock with its offset: the four files beside it
+    hold nothing later, and the page says so where it sets them against GitHub's pull requests."""
+    at = (now or datetime.datetime.now()).astimezone().isoformat(timespec="seconds")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps({"at": at}) + "\n")
+    print(f"{out}: counted up to {at}")
 
 
 def write_gates(out, rows):
@@ -706,7 +916,7 @@ def write_gates(out, rows):
 
 def write_refusals(out, log=None):
     """The guards' refusals per date, from this machine's log, beside those already in out."""
-    sys.path.insert(0, os.path.join(HERE, "guards"))  # refusal_log.py's folder
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tooling", "guards"))  # the guards' folder (#337)
     import refusal_log
     kept = []
     if os.path.exists(out):

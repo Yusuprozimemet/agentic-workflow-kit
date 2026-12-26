@@ -37,10 +37,13 @@ that qualifies (area branch, short spec, day spec) and say which in the PR.
    Track 0 holds the tests that must pass before and after the change, and lands first.
 3. **A closing PR:** `day-NN/close-the-day`. Tick each criterion with its evidence (test or
    command, and the PR it landed in), add Notes to the spec, and update the Day entry and measurement
-   table in [`docs/lab-notebook.md`](docs/lab-notebook.md) (the README keeps only its Findings). Run `python tooling/token-usage.py` and commit the refreshed
-   `dashboard/page/token-usage.json`, `dashboard/page/refusals.json` and `dashboard/page/gates.json`
-   (each gate's runs and cost, beside what its `found:` lines caught): CI cannot read the
-   transcripts or the guards' refusal log they count. Then relabel the
+   table in [`docs/lab-notebook.md`](docs/lab-notebook.md) (the README keeps only its Findings). The sessions' counts are not committed (tokens,
+   refusals, each gate's runs and cost beside what its `found:` lines caught): CI cannot read the
+   transcripts or the guards' refusal log they come from, so a hook at each session's start and
+   end counts them on this machine and pushes them to the `dashboard-data` branch
+   (`dashboard/build/publish-counts.py`), where the page's build reads them. Before the close, run
+   `python dashboard/build/publish-counts.py` once by hand and read its line: what it pushed, or
+   "nothing new". Then relabel the
    day's defects blind: `python tooling/close/relabel.py blind specs/day-NN-*.md --out <dir>`, give
    `<dir>/blind.md` to the **defect-rater** agent, save its JSON as `<dir>/labels.json`, run
    `python tooling/close/relabel.py compare <dir>`, and put its lines in the PR with a decision on each
@@ -234,8 +237,19 @@ and who creates them, the setup scripts -->
 - **Measurement:** `python dashboard/build/spec-drift.py --out spec-drift.json` rebuilds the project
   dashboard's data from git and GitHub; `--build` writes the page (`dashboard/page/`) with it, and until the first day spec exists it shows example data under a banner; `--out` never does.
   Every merge to `main` republishes it to [GitHub Pages](<!-- PROJECT: GitHub Pages URL -->).
+  What git and GitHub do not hold, the build reads from the `dashboard-data` branch and from
+  nowhere else: the sessions' counts (`dashboard/build/publish-counts.py`, from this machine) and
+  the re-check rows (`recheck.yml`, after every merge: each criterion in force, its break run again
+  on that merge's code by `tooling/counts/replay-history.py`). With the branch or a file on it
+  missing, the page says so and draws none of it. `recheck.yml` re-checks nothing until the branch
+  holds rows: start the history once, by hand, with `replay-history.py --since <sha> --out <file>`
+  and `publish-counts.py --put <file>`.
+- **Plan links:** `python tooling/gates/plan-links.py` (CI: "Plan links quote the plan's words")
+  checks `specs/plan/promises.json`, what `plan.md` commits to, against the plan's words, and each
+  criterion's `Plan:` line against it (`specs/README.md`, "Rules"). The file is `[]` until the
+  project writes its commitments; until then every criterion says `Plan: none — <why>`.
 - **Whole-file Reads:** a PreToolUse hook (`tooling/guards/read-guard.py`) refuses a Read with no `offset`, `limit` or `pages` of a file over 8,000 bytes, and names its size and line count. Find the part with `grep -n` and read that range; to read all of it on purpose, give the `limit` it names. Edit works after a ranged Read. Images, PDFs and notebooks pass.
-- **Refusals:** step-guard, read-guard and auditor-guard each append every refusal to `.claude/state/refusals.jsonl` (gitignored; `tooling/guards/refusal_log.py`). `token-usage.py` counts it into `dashboard/page/refusals.json`, shown in the dashboard's "Hooks at work" table. Many of one kind mean a rule is read past or in the way: say so in the day's Notes.
+- **Refusals:** step-guard, read-guard and auditor-guard each append every refusal to `.claude/state/refusals.jsonl` (gitignored; `tooling/guards/refusal_log.py`). `token-usage.py` counts it into `refusals.json` on the `dashboard-data` branch, shown in the dashboard's "Hooks at work" table. Many of one kind mean a rule is read past or in the way: say so in the day's Notes.
 - **Session size:** a PostToolUse hook (`tooling/guards/session-size.py`) warns the maintainer and the session when the context passes 150k tokens, and again at each further 50k. It refuses nothing: finish the step, then start the new session.
 - **Long Bash output:** a PostToolUse hook (`tooling/guards/cap-output.py`) cuts stdout over 8,000 characters to its head and tail; the full output is in `.claude/tool-output/` (gitignored). Claude Code merges stderr into stdout, so a failing command's error comes back at the end of stdout with stderr `''`: it is cut, and the tail (last 3,000 characters) keeps it; the stderr guard only catches a separate stderr. An interrupted command is left whole, as is output of 30,000 characters or more, which Claude Code saves itself.
 

@@ -158,6 +158,12 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
     (malformed, unknown, used twice, or not earlier); `tooling/close/relabel.py` strips it with the
     tags, so the blind rater does not read the earlier defect's.
 
+  A pull request made to stop a kind of defect coming back (a gate, a rule, a brief's
+  checklist) adds its own row to [`fixes.json`](fixes.json), `{"pr": N, "stops": [IDs]}`,
+  with the IDs of the Defect lines it names. `spec-drift.py` reports a row it cannot place,
+  and counts, per fix, the times its problems (their `same-as:` chains) happened before the
+  first Day whose spec merged after it, and from that Day on.
+
   Two tags are easy to get wrong; in wordtally, Days 1 and 3 got both wrong and Day 2 the
   first, and the blind rater's pass corrected each:
   - A defect caught in the spec-change PR, before any code, is `found: spec-change PR`, even
@@ -193,6 +199,28 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   old and the new behaviour, and `python tooling/start/behaviour-index.py` retires the old criterion
   once the new one is ticked; a `Replaces:` line without an ID or `— was:` fails it. Never edit
   the replaced criterion's file.
+- **Each criterion names what of `plan.md` it serves.** `specs/plan/promises.json` lists the
+  plan's commitments (`P01` on from the plan as first approved, `N01` on from later plan
+  changes), each with a quote that stands in `plan.md`; it is `[]` until the project writes
+  them. Under each criterion, before its `Evidence:`, put one `Plan:` line:
+  `Plan: P27 "words quoted from P27"; N03 "words quoted from N03"`, each ID followed by words
+  copied literally from that commitment's `text` (or its `change`), or `Plan: none — <why>`
+  when it serves none. It may wrap onto indented lines. `python tooling/gates/plan-links.py` (CI:
+  "Plan links quote the plan's words") fails a criterion with no `Plan:` line, two of them, one
+  in neither form, an unknown ID or a quote it cannot find, and warns when more than a third of
+  a Day's criteria say `Plan: none`: the plan may need a change. A `Plan:` line is criterion
+  wording: write and change it in the spec-change PR. The dashboard's plan graph draws from
+  these lines. A project that takes the lines up after closing Days sets `PLAN_LINES_FROM` in
+  `plan-links.py` to the first Day that carries them and links the earlier Days' criteria in
+  `specs/plan/links-days-01-10.json`, as the driver did at its Day 11: closed specs are not
+  edited.
+- **Overdue commitments come before additions.** A commitment is overdue when its `owner_day`
+  in `specs/plan/promises.json` is at or before the current Day and no criterion in force names
+  it: `plan-links.py` fails, until a `Plan:` line names it or `specs/plan/overdue.json` records
+  it with the Day that settles it (`settled_by`) and why. A Day's spec takes the overdue
+  commitments before any commitment added since (the `N` IDs), or says why not in one line
+  under its Goal: `Overdue: P25, P37 wait — <why>`. In the driver, Day 11 spent 21 of its 23
+  criteria on additions while eight commitments came due uncovered.
 - Changing a spec is normal. Change it in a PR *before* the work, not after.
   Criterion wording, tags and IDs change only in a spec-change PR on `day-NN/spec-<slug>`.
   CI's "Criteria keep their wording" job enforces this against the branch's merge base on
@@ -342,6 +370,8 @@ specs/
   README.md        this file
   _template.md     start a new day from this
   day-NN-slug.md   one file per day
+  fixes.json       one row per pull request made to stop a kind of defect coming back
+  plan/            promises.json: what plan.md commits to, named by the criteria's Plan: lines
 ```
 
 ## Map to plan.md

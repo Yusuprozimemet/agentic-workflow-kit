@@ -2676,3 +2676,96 @@ the rules that name them are edited by hand.
 - **Open.** A project copied before the layout move whose closed Days name `scripts/` paths
   needs those moves in its own `tooling/path-map.json`: the kit's map is empty because the kit
   has no Day. Nothing here writes them.
+
+### 145. Token counts, plan links and the dashboard as a copy, from the driver
+
+Pull request 4 of item 142's order. The dashboard arrives as the driver's at `dashboard-v3` and
+still says the driver's things: pull request 5 makes it the kit's. Until the tag `kit-v3` the kit
+is not to be copied.
+
+- **Copied, 150 files; 136 equal to the driver's by git blob.** The build (`dashboard/build/`,
+  38 files with its pipeline), the page (`dashboard/page/`, 47 files: 24 stylesheets, 21 scripts,
+  `index.html`, `file-stations.json`), its tests (`dashboard/tests/`, 52 files),
+  `dashboard/README.md` and `__init__.py`, `token-usage.py` with its four tests, `replay-history.py`,
+  `plan-links.py`, their two tests, `dashboard.yml` and `recheck.yml`. Of the 136, the manifest
+  marks 109 "as is"; 27 are "with changes" whose edits are pull request 5's (thresholds, the
+  driver's lists, the page's text) and need none for the tests to pass.
+- **Copied with changes, 14 files.**
+  - `plan-links.py`: `PLAN_LINES_FROM` is 1 (decision 7), `BACKFILL_DAYS` the Days before it,
+    and the backfill file is read only where there is such a Day. The driver's tests run on a
+    scratch project that sets Day 11; `test_spec_drift_plan.py` sets it too.
+  - `replay-history.py`: `driver`, `hooks`, `rules` and `run-steps.py` out of `READS`; the
+    live-only state is for any variable ending in LIVE_CLI.
+  - `publish-counts.py`: a counter the project does not have (`driver-runs.py` stays the
+    driver's, `pr-times.py` comes in pull request 7) is not run. As copied, each count printed
+    two failure lines, and this pull request turns the session hooks on.
+  - `recheck.yml`: with no rows on `dashboard-data` it says so in a notice and re-checks
+    nothing. As copied it would have failed after every merge to `main`, here and in every new
+    project: `replay-history.py` exits 2, "--since is needed until --out exists".
+  - `dashboard.yml`: two lines of wording, the driver's counts being optional.
+  - Seven tests of the dashboard that read the driver's own files: `test_demo_data.py`,
+    `test_publish_counts.py`, `test_spec_drift_defects.py`, `test_spec_drift_notebook.py`,
+    `test_spec_drift_plan.py`, `test_spec_drift_stories.py`, `test_views_pr_times.py`. Four
+    tests are skipped, each with the reason: no `driver-runs.py`, no Ability: line in the pull
+    request template (5), no `tests.yml` and no `pr-times.py` (7).
+- **In steps, 5 files.** `.claude/settings.json` gains the driver's two hooks that publish the
+  counts at a session's start and end (decision 4). `dashboard/config.json` gains `test_count`.
+  `pr-checks.yml` gains the job "Plan links quote the plan's words". `spec-drift-tests.yml` runs
+  everything under `dashboard/tests/` as one unittest run and filters on the new paths.
+  `specs/README.md` gains the `Plan:` line, overdue commitments and `fixes.json`.
+- **The kit's own.** Empty tables where a tool reads one: `specs/fixes.json` and
+  `specs/plan/promises.json` (`[]`), `dashboard/page/plain-promises.json` and `user-stories.json`
+  (`{}`), `fix-stations.json` with no station. `specs/_template.md` has the `Plan:` line.
+  `CLAUDE.md`: the close no longer commits the counts, where the page reads them, how the
+  re-check history starts. `README.md`: the data branch needs no setup. `.gitignore`: the data
+  branch's files, and two that pull request 3 should have brought (`evidence-rehearsal.json`,
+  `/.break-active*`).
+- **Gone.** The old page (`dashboard/page/dashboard.js`, `dashboard.css`), the committed
+  `dashboard/page/token-usage.json`, and `kit/compare-page.py` with `kit/page/`: it compared the
+  old page's boxes on jobmatch's data, and the new page has neither those boxes nor that data's
+  shape. The "pulls on the gap" panel goes with the old page (decision 6).
+- **`kit/starter-check.py`, reworked.** Step 4 boots the built page's own data in node through
+  the dashboard's harness: no error, nothing logged, the example banner showing. The old step
+  read each box's HTML; the new harness gives none. Its one exemption inside a test is gone with
+  that test.
+- **`tests.yml` waits for pull request 7.** The manifest gave it to 4 and item 142's order to 7.
+  Its jobs are named by `pre-push.py`, `pr-times.py` and `setup-check.py`, all in 7, and its
+  dashboard job would not be a required check until then; so the dashboard's tests stay in
+  "Drift and gap move when they should", which is required.
+- **Checked.** `dashboard/tests/` runs 744 tests, 4 skipped; the 35 test files under `tooling/`
+  run 615. Before, 32 files ran 719 in all. `starter-check.py` passes its 5 steps;
+  `setup-check.py --kit` prints the same 11 `ok` and 2 `FAIL`; `plan-links.py` passes on the
+  empty list. From item 142's "not checked yet": `plan-links.py` and the cell view accept the
+  empty `specs/plan/promises.json` and `specs/fixes.json`; `.gitignore` covers what the count
+  writes (`.claude/state/publish-counts.log`).
+- **Seen failing.** After the copy, before any edit, 10 of the dashboard's 743 tests failed:
+  six opened a file the kit does not have (`driver-runs.py`, `pr-times.py`, a case set, two
+  of the page's tables, `specs/fixes.json`), four asserted what only the driver has (its
+  notebook's first six Days, a table of fix stations, the template's ability list, the two
+  session hooks). After `plan-links.py` took Day 1, two
+  tests of `test_spec_drift_plan.py` failed until they set Day 11 themselves.
+- `broken: plan-links reads the backfill file whatever Day the lines start at → FAILED (errors=1)`
+- `broken: plan-links asks for Plan: lines only from Day 11 → AssertionError: Tuples differ: (11, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) != (1, [])`
+- `broken: publish-counts runs a counter the project does not have → AssertionError: 2 != 0`
+- `broken: replay-history takes only the driver's variable as live → AssertionError: Lists differ: ['live only', 'not runnable', 'not runnable'] != ['live only', 'not runnable', 'live only']`
+- `broken: the session hooks no longer publish at a session's end → AssertionError: False is not true : SessionEnd`
+- **Two more breaks, not recorded.** `tests` out of `READS` fails the key test, but `break.py`
+  refuses its report for the commit hash in it; the test is the driver's. A page script that
+  throws, committed and removed again, stops `starter-check.py` at step 4: "error 'broken on
+  purpose'".
+- **A mistake of mine, caught by a break.** My first test of the Day 1 setting set the value
+  in its fixture and then asserted it, so `PLAN_LINES_FROM = 11` passed it. It now reads the
+  module as it is, in a class with no fixture.
+- **Manifest rows corrected,** 21: `recheck.yml` and `test_spec_drift_plan.py` are "with
+  changes"; `test_spec_drift_view_cell.py` and `test_views_learning.py` are "as is", passing
+  unchanged on the empty tables; `tests.yml` moves to 7; the others say what this pull request
+  did and what is left for 5. Still 178 as is and 79 with changes.
+- **Left for later pull requests.** The page's text and lists, the Day thresholds in the
+  dashboard's counts and whether `PLAN_LINES_FROM` joins them in `dashboard/config.json` (5).
+  `docs/architecture.md` still draws the close committing `token-usage.json`, and
+  `kit/SOURCE.md` still lists the files retired here (8). "Plan links quote the plan's words" is
+  not a required check until `setup-check.py` names it (7).
+- **Open.** `READS` holds no folder for a project's own code: a change there measures nothing
+  again until the project adds its folder, and nothing warns of it. `recheck.yml` has not run:
+  it starts on a push to `main`. The session hooks will push to `dashboard-data` from the first
+  session after this merges; the branch does not exist yet.

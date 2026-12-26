@@ -3,7 +3,7 @@
 Each test writes a small transcript to a temporary folder and runs token-usage.py's count over it:
 a reply is counted once, from its last streamed line, and the day comes from the branch.
 
-    python tooling/test_token_usage.py
+    python scripts/test_token_usage.py
 """
 import collections
 import contextlib
@@ -103,6 +103,59 @@ class CountTest(unittest.TestCase):
                                      call("t2", "Bash", when="2026-11-06T10:00:00Z"), result("t2", "short")]))
         self.assertEqual(sorted((key[0], t["bash"]) for key, t in rows), [("2026-11-05", 1), ("2026-11-06", 1)])
 
+    def read(self, message_id, context):
+        """A reply that read `context` tokens from the cache, and its usage."""
+        entry = json.loads(line(message_id=message_id, request_id=message_id))
+        entry["message"]["usage"]["cache_read_input_tokens"] = context - 10
+        return json.dumps(entry), entry["message"]["usage"]
+
+    def test_the_dollars_of_replies_that_read_over_150k_are_counted_beside_the_cost(self):
+        self.assertEqual((tu.PEAK, tu.PAST), (150_000, "cost_past_150k"))
+        (at, at_usage), (over, over_usage), (far, far_usage) = self.read("a", 150_000), self.read("b", 150_001), self.read("c", 400_000)
+        model = "claude-haiku-5-5-20260101"
+        rows = self.rows(self.count([at, over, far]))
+        self.assertEqual(len(rows), 1)
+        self.assertAlmostEqual(rows[0][1]["cost_past_150k"], tu.cost(model, over_usage) + tu.cost(model, far_usage))
+        self.assertAlmostEqual(rows[0][1]["cost"] - rows[0][1]["cost_past_150k"], tu.cost(model, at_usage))
+        self.assertGreater(tu.cost(model, at_usage), 0)
+
+    def test_a_row_with_no_reply_over_150k_says_zero(self):
+        rows = self.rows(self.count([line()]))
+        self.assertEqual(rows[0][1]["cost_past_150k"], 0)
+
+
+class PartsTest(unittest.TestCase):
+    """Each row carries the part of the work its dollars belong to: its branch's, else its session's."""
+
+    def parts(self, sessions):
+        """Count `sessions`, {file name: lines}; the replies per (day, part, part's day)."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, lines in sessions.items():
+                os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+            got = collections.Counter()
+            for key, t in tu.count([os.path.join(folder, name) for name in sessions]).items():
+                got[(key[1],) + key[4:]] += t["replies"]
+        return dict(got)
+
+    def test_a_reply_on_main_goes_with_the_branch_its_session_spent_the_most_on(self):
+        got = self.parts({"a.jsonl": [line("m1", "r1", branch="main"), line("m2", "r2", output=50, branch="tooling/x"),
+                                      line("m3", "r3", output=3, branch="day-43/track-a")]})
+        self.assertEqual(got, {(None, "tooling", None): 2, (43, "day", 43): 1})
+
+    def test_a_session_that_never_left_main_is_main_and_a_branch_with_no_slash_names_no_part(self):
+        got = self.parts({"a.jsonl": [line("m1", "r1", branch="main"), line("m2", "r2", branch="scratch")],
+                          "b.jsonl": [line("m3", "r3", branch="docs/x")]})
+        self.assertEqual(got, {(None, "main", None): 2, (None, "docs", None): 1})  # short names: a failure prints under 80 characters
+
+    def test_a_subagents_reply_goes_with_its_parents_session_by_its_id_or_its_folder(self):
+        named = json.dumps(dict(json.loads(line("m3", "r3", branch="main")), sessionId="p"))
+        got = self.parts({"p.jsonl": [line("m1", "r1", branch="dashboard/x")],
+                          os.path.join("p", "subagents", "agent-1.jsonl"): [line("m2", "r2", branch="main")],
+                          os.path.join("q", "subagents", "agent-2.jsonl"): [named]})
+        self.assertEqual(got, {(None, "dashboard", None): 3})
+
 
 class TranscriptsTest(unittest.TestCase):
     """Only this repository's transcript folders are read: its own and its worktrees'."""
@@ -138,13 +191,140 @@ class LongPathTest(unittest.TestCase):
     def test_transcript_past_max_path_is_counted(self):
         # A subagent's transcript in a folder past 260 characters, beside a session at a short path.
         self.write(os.path.join(self.project, "short.jsonl"), line(output=3, branch="main") + "\n")
-        folder = os.path.join(self.project, "s" * 200, "subagents")
+        # Padded past 260 wherever the checkout is: a short temporary root on Linux gave 250.
+        pad = max(200, 262 - len(os.path.join(self.project, "", "subagents")))
+        folder = os.path.join(self.project, "s" * pad, "subagents")
         self.write(os.path.join(folder, "agent-" + "a" * 100 + ".jsonl"), line(message_id="msg_2", output=7, branch="main") + "\n")
         self.write(os.path.join(folder, "agent-" + "a" * 100 + ".meta.json"), '{"agentType": "implementer"}')
         self.assertGreater(len(folder), 260)
         totals = tu.count(tu.transcripts(self.root))
-        self.assertEqual({who: t["output"] for (_, _, _, who), t in totals.items()},
+        self.assertEqual({who: t["output"] for (_, _, _, who, *_), t in totals.items()},
                          {"main": 3, "implementer": 7})
+
+
+class SessionsTest(unittest.TestCase):
+    """sessions.json: a transcript's stretches of work, split where nothing was written for over five minutes."""
+
+    @staticmethod
+    def at(text, stamp, kind=None):
+        entry = json.loads(text)
+        entry["timestamp"] = stamp
+        if kind:
+            entry = {"type": kind, "timestamp": stamp, "gitBranch": entry["gitBranch"]}
+        return json.dumps(entry)
+
+    def sessions(self, lines):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "session.jsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\nnot json\n")
+            return tu.sessions([path])
+
+    def test_a_stretch_ends_at_a_gap_longer_than_five_minutes_and_counts_each_reply_once(self):
+        at, utc = self.at, datetime.timezone.utc
+        rows = self.sessions([at(line(), "2026-10-12T10:00:00Z"), at(line(), "2026-10-12T10:00:30Z"),  # one reply, two streamed lines
+                              at(line(), "2026-10-12T10:03:00Z", kind="user"),  # a tool result keeps the stretch going
+                              at(line("msg_2", "req_2"), "2026-10-12T10:08:00Z"),
+                              at(line("msg_3", "req_3"), "2026-10-12T10:13:01Z"),  # 5 min 1 s later: a new stretch
+                              at(line(), "2026-10-12T10:14:00Z", kind="user")])
+        self.assertEqual([(r["agent"], r["day"], r["replies"]) for r in rows], [("main", 43, 2), ("main", 43, 1)])
+        instants = [(datetime.datetime.fromisoformat(r["from"]).astimezone(utc).isoformat(), datetime.datetime.fromisoformat(r["to"]).astimezone(utc).isoformat()) for r in rows]
+        self.assertEqual(instants, [("2026-10-12T10:00:00+00:00", "2026-10-12T10:08:00+00:00"), ("2026-10-12T10:13:01+00:00", "2026-10-12T10:14:00+00:00")])
+        # The stamps carry this machine's offset, and the date is the local one.
+        local = datetime.datetime(2026, 10, 12, 10, 0, tzinfo=utc).astimezone()
+        self.assertEqual((rows[0]["from"], rows[0]["date"]), (local.isoformat(timespec="seconds"), local.date().isoformat()))
+
+    @staticmethod
+    def call(tool_id, command, stamp, background=False):
+        entry = json.loads(line(f"msg_{tool_id}", f"req_{tool_id}"))
+        entry["timestamp"] = stamp
+        entry["message"]["content"] = [{"type": "tool_use", "id": tool_id, "name": "Bash",
+                                        "input": {"command": command, **({"run_in_background": True} if background else {})}}]
+        return json.dumps(entry)
+
+    @staticmethod
+    def result(tool_id, stamp):
+        return json.dumps({"type": "user", "timestamp": stamp, "gitBranch": "day-43/track-a2-x",
+                           "message": {"content": [{"type": "tool_result", "tool_use_id": tool_id, "content": "ok"}]}})
+
+    def test_a_command_the_session_waits_on_for_over_five_minutes_keeps_the_stretch_whole(self):
+        rows = self.sessions([self.call("t1", "python scripts/test-parallel.py", "2026-10-12T10:00:00Z"),
+                              self.result("t1", "2026-10-12T10:06:00Z"),  # six minutes of tests: work, not a gap
+                              self.at(line("msg_9", "req_9"), "2026-10-12T10:12:00Z")])  # six minutes of nothing: a gap
+        utc = lambda s: datetime.datetime.fromisoformat(s).astimezone(datetime.timezone.utc).strftime("%H:%M")
+        self.assertEqual([(utc(r["from"]), utc(r["to"]), r["replies"]) for r in rows], [("10:00", "10:06", 1), ("10:12", "10:12", 1)])
+        self.assertEqual(rows[0]["ran"], {"tests": 360})
+        self.assertEqual([(utc(a), utc(b), kind) for a, b, kind in rows[0]["runs"]], [("10:00", "10:06", "tests")])
+        self.assertNotIn("ran", rows[1])
+
+    def test_what_a_stretch_waited_on_is_counted_by_kind_and_a_shared_moment_once(self):
+        call, result = self.call, self.result
+        rows = self.sessions([call("t1", "gh pr checks 12 --watch", "2026-10-12T10:00:00Z"), result("t1", "2026-10-12T10:02:00Z"),
+                              # two calls in one reply run side by side: the minute they share is tests, not both
+                              call("t2", "python scripts/break.py --file a.py", "2026-10-12T10:03:00Z"), call("t3", "git status", "2026-10-12T10:03:00Z"),
+                              result("t2", "2026-10-12T10:04:00Z"), result("t3", "2026-10-12T10:04:30Z"),
+                              call("t4", "ruff check .", "2026-10-12T10:05:00Z", background=True), result("t4", "2026-10-12T10:07:00Z")])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["ran"], {"checks": 120, "other": 30, "tests": 60})
+        # Only a wait of a minute or longer is drawn; the command sent to the background is no wait at all.
+        self.assertEqual([kind for _, _, kind in rows[0]["runs"]], ["checks", "tests"])
+        self.assertEqual([tu.run_kind(c) for c in ("python -m unittest discover -s tests", "python scripts/test_token_usage.py", "python scripts/seen-red.py -- x",
+                                                   "python scripts/close-evidence.py --rehearse b", "gh run watch 5", "gh pr view 3", "ls")],
+                         ["tests", "tests", "tests", "tests", "checks", "other", "other"])
+
+    def test_a_subagents_stretch_carries_its_type(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sub = os.path.join(folder, "subagents")
+            os.makedirs(sub)
+            with open(os.path.join(sub, "agent-1.jsonl"), "w", encoding="utf-8") as f:
+                f.write(line(branch="main") + "\n")
+            with open(os.path.join(sub, "agent-1.meta.json"), "w", encoding="utf-8") as f:
+                f.write('{"agentType": "spec-auditor"}')
+            rows = tu.sessions([os.path.join(sub, "agent-1.jsonl")])
+        self.assertEqual([(r["agent"], r["day"], r["replies"]) for r in rows], [("spec-auditor", None, 1)])
+
+    def test_stretches_are_kept_beside_the_written_ones_and_the_later_end_wins(self):
+        row = lambda agent, start, end, n: {"date": start[:10], "day": 6, "agent": agent, "from": start, "to": end, "replies": n}
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "sessions.json")
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump([row("main", "2026-11-08T06:26:00+01:00", "2026-11-08T07:00:00+01:00", 20),  # the session went on after this was written
+                           row("implementer", "2026-11-07T20:00:00+01:00", "2026-11-07T20:04:00+01:00", 3)], f)  # its transcript is gone
+            tu.write_sessions(out, [row("main", "2026-11-08T06:26:00+01:00", "2026-11-08T07:30:00+01:00", 26),
+                                    row("defect-rater", "2026-11-08T07:40:00+01:00", "2026-11-08T07:41:00+01:00", 1)])
+            with open(out, encoding="utf-8") as f:
+                rows = json.load(f)
+        self.assertEqual([(r["agent"], r["to"], r["replies"]) for r in rows],
+                         [("implementer", "2026-11-07T20:04:00+01:00", 3), ("main", "2026-11-08T07:30:00+01:00", 26), ("defect-rater", "2026-11-08T07:41:00+01:00", 1)])
+
+    def test_a_written_stretch_inside_one_this_count_made_is_dropped_and_the_waits_are_this_counts(self):
+        row = lambda agent, start, end, n, **more: {"date": start[:10], "day": 6, "agent": agent, "from": start, "to": end, "replies": n, **more}
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "sessions.json")
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump([row("main", "2026-11-08T06:00:00+01:00", "2026-11-08T06:10:00+01:00", 5),  # the two halves a six-minute
+                           row("main", "2026-11-08T06:16:00+01:00", "2026-11-08T06:30:00+01:00", 7),  # test run used to leave
+                           row("implementer", "2026-11-08T06:16:00+01:00", "2026-11-08T06:20:00+01:00", 2),  # another agent's: kept
+                           row("main", "2026-11-08T09:00:00+01:00", "2026-11-08T09:05:00+01:00", 1)], f)  # outside: kept
+            runs = [["2026-11-08T06:10:00+01:00", "2026-11-08T06:16:00+01:00", "tests"]]
+            tu.write_sessions(out, [row("main", "2026-11-08T06:00:00+01:00", "2026-11-08T06:30:00+01:00", 12, ran={"tests": 360}, runs=runs)])
+            with open(out, encoding="utf-8") as f:
+                rows = json.load(f)
+        self.assertEqual([(r["agent"], r["from"][11:16], r["to"][11:16], r["replies"]) for r in rows],
+                         [("main", "06:00", "06:30", 12), ("implementer", "06:16", "06:20", 2), ("main", "09:00", "09:05", 1)])
+        self.assertEqual((rows[0]["ran"], rows[0]["runs"]), ({"tests": 360}, runs))
+
+    def test_the_count_writes_its_own_moment_with_this_machines_offset(self):
+        # The page reads it as what the four files beside it are counted up to (spec-drift.py's counted()).
+        now = datetime.datetime(2026, 11, 8, 19, 0, 0, tzinfo=datetime.timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "counted.json")
+            with contextlib.redirect_stdout(io.StringIO()):
+                tu.write_counted(out, now)
+            with open(out, encoding="utf-8") as f:
+                at = json.load(f)["at"]
+        self.assertEqual(datetime.datetime.fromisoformat(at), now)
+        self.assertRegex(at, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
 
 
 class MergeTest(unittest.TestCase):
@@ -188,6 +368,71 @@ class MergeTest(unittest.TestCase):
             with open(out, encoding="utf-8") as f:
                 rows = {(r["date"], r["agent"]): tuple(r[k] for k in ("bash", "cut", "reads", "whole", "output")) for r in json.load(f)}
         self.assertEqual(rows, {("2026-11-05", "main"): (1, 0, 0, 0, 100)})
+
+    def test_the_dollars_over_150k_are_never_lowered_and_a_row_whose_transcripts_are_gone_has_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = os.path.join(root, "token-usage.json")
+            # Three kept rows: one counted before the field with its transcripts gone, one counted with
+            # it and gone, and one whose transcripts now hold a single small reply.
+            gone = dict(date="2026-10-10", day=43, model="claude-haiku-5-5", agent="main", input=10, cache_write=0,
+                        cache_read=0, output=100, replies=4, cost=3.0)
+            kept = dict(gone, date="2026-10-11", cost_past_150k=1.25)
+            here = dict(gone, date="2026-10-12", cost=10.0, cost_past_150k=9.5)
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump([gone, kept, here], f)
+            project = os.path.join(root, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(os.path.join(HERE, os.pardir))))
+            os.makedirs(project)
+            with open(os.path.join(project, "s.jsonl"), "w", encoding="utf-8") as f:
+                f.write(line(output=30) + "\n")
+            run = subprocess.run([sys.executable, os.path.join(HERE, "token-usage.py"), "--transcripts",
+                                  os.path.join(root, "projects"), "--out", out], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            with open(out, encoding="utf-8") as f:
+                rows = {r["date"]: (r["cost"], r.get("cost_past_150k", "none")) for r in json.load(f)}
+        self.assertEqual(rows, {"2026-10-10": (3.0, "none"), "2026-10-11": (3.0, 1.25), "2026-10-12": (10.0, 9.5)})
+
+    def counted(self, root, lines, kept=None):
+        """Count one transcript of `lines` beside the rows `kept`, or those the call before wrote:
+        each row's (replies, output) by its part."""
+        out = os.path.join(root, "token-usage.json")
+        if kept is not None:
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(kept, f)
+        project = os.path.join(root, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(os.path.join(HERE, os.pardir))))
+        os.makedirs(project, exist_ok=True)
+        with open(os.path.join(project, "s.jsonl"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        run = subprocess.run([sys.executable, os.path.join(HERE, "token-usage.py"), "--transcripts",
+                              os.path.join(root, "projects"), "--out", out], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        with open(out, encoding="utf-8") as f:
+            return {(r.get("part"), r.get("part_day")): (r["replies"], r["output"]) for r in json.load(f)}
+
+    OLD = dict(date="2026-10-12", day=None, model="claude-haiku-5-5", agent="main", input=10, cache_write=0, cache_read=0)
+
+    def test_a_session_that_opens_a_branch_after_a_count_is_not_counted_twice(self):
+        # The first reply costs $0.000056 and is written as $0.0001: the second count holds less than
+        # the file by the rounding alone, and still stands.
+        on_main = line("m1", "r1", output=110, branch="main")
+        with tempfile.TemporaryDirectory() as root:
+            first = self.counted(root, [on_main], kept=[dict(self.OLD, output=110, replies=1)])
+            second = self.counted(root, [on_main, line("m2", "r2", output=3, branch="tooling/x")])
+        self.assertEqual(first, {("main", None): (1, 110)})
+        self.assertEqual(second, {("tooling", None): (2, 113)})
+
+    def test_rows_whose_transcripts_are_gone_keep_their_parts(self):
+        kept = [dict(self.OLD, part="docs", part_day=None, output=100, replies=4),
+                dict(self.OLD, part="tooling", part_day=None, output=40, replies=2)]
+        with tempfile.TemporaryDirectory() as root:
+            rows = self.counted(root, [line(output=30, branch="main")], kept=kept)
+        self.assertEqual(rows, {("docs", None): (4, 100), ("tooling", None): (2, 40), ("main", None): (1, 30)})
+
+    def test_an_old_row_with_no_day_keeps_what_this_count_places_nowhere(self):
+        with tempfile.TemporaryDirectory() as root:
+            rows = self.counted(root, [line(output=30, branch="tooling/x")], kept=[dict(self.OLD, output=100, replies=4)])
+            again = self.counted(root, [line(output=30, branch="tooling/x")])
+        self.assertEqual(rows, {("tooling", None): (1, 30), (None, None): (3, 70)})
+        self.assertEqual(again, rows)
 
 
 def reply(message_id, context, sidechain=False, model=None, when=None):
@@ -332,7 +577,7 @@ class ToolsTest(unittest.TestCase):
 
 
 REFUSAL = ("PreToolUse:Read hook error: [python -c \"import os,subprocess,sys;d=os.environ.get('CLAUDE_PROJECT_DIR');"
-           "sys.exit(subprocess.call([sys.executable,os.path.join(d,'tooling','guards','read-guard.py')]) if d else 0)\"]: refused")
+           "sys.exit(subprocess.call([sys.executable,os.path.join(d,'scripts','read-guard.py')]) if d else 0)\"]: refused")
 
 
 class GatesTest(unittest.TestCase):
@@ -360,22 +605,22 @@ class GatesTest(unittest.TestCase):
 
     def test_a_gate_counts_the_reply_that_ran_it_and_the_one_that_read_its_result(self):
         self.assertEqual(self.gates([
-            call("a", "Bash", {"command": "python tooling/breaks/break.py --file x"}), result("a", "broken: x"),
+            call("a", "Bash", {"command": "python scripts/break.py --file x"}), result("a", "broken: x"),
             call("b", "Read"), result("b", "text"),
-            call("c", "Bash", {"command": "python tooling/tests/breaks/test_break.py"}), result("c", "OK"),
+            call("c", "Bash", {"command": "python scripts/test_break.py"}), result("c", "OK"),
             call("d", "Read"), result("d", REFUSAL),
             call("e", "Bash", {"command": "git status"}), result("e", "clean")]),
             {"break on purpose": (1, 2), "hooks": (1, 2)})
 
     def test_an_auditors_run_is_all_its_replies_and_its_calls_are_no_other_gate(self):
         self.assertEqual(self.gates([call("a", "Bash", {"command": "ls"})], [
-            call("x", "Bash", {"command": "python tooling/breaks/seen-red.py -- pytest"}), result("x", "seen red"),
+            call("x", "Bash", {"command": "python scripts/seen-red.py -- pytest"}), result("x", "seen red"),
             call("y", "Read"), result("y", "text")]), {"auditors": (1, 2)})
 
     def test_each_script_names_its_gate(self):
         self.assertEqual([tu.gate_of_call("Bash", {"command": c}) for c in (
-            "python tooling/breaks/seen-red.py -- x", "python tooling/close/close-evidence.py --rehearse b",
-            "python tooling/close/evidence.py s.md", "python tooling/tests/close/test_evidence.py", "python tooling/breaks/break.py")]
+            "python scripts/seen-red.py -- x", "python scripts/close-evidence.py --rehearse b",
+            "python scripts/evidence.py s.md", "python scripts/test_evidence.py", "python scripts/break.py")]
             + [tu.gate_of_call("Read", {"command": "break.py"})],
             ["seen red", "evidence replay", "evidence replay", None, "break on purpose", None])
 
@@ -393,6 +638,14 @@ class CostTest(unittest.TestCase):
                                      "cache_read_input_tokens": 10_000, "output_tokens": 500}
         totals = CountTest.count(self, [json.dumps(entry)])
         self.assertAlmostEqual(list(totals.values())[0]["cost"], 0.037, places=9)
+
+    def test_fable_5_2_is_priced(self):
+        # Fable 5.2: 1,000 input at $8, 1,000 5-minute writes at $10, 2,000 1-hour writes at $16,
+        # 10,000 reads at $0.20 and 500 output at $40 per million: $0.072. A model with no row costs $0.00.
+        usage = {"input_tokens": 1_000, "cache_creation_input_tokens": 3_000,
+                 "cache_creation": {"ephemeral_5m_input_tokens": 1_000, "ephemeral_1h_input_tokens": 2_000},
+                 "cache_read_input_tokens": 10_000, "output_tokens": 500}
+        self.assertAlmostEqual(tu.cost("claude-fable-5-2", usage), 0.072, places=9)
 
     def test_a_write_with_no_split_is_a_one_hour_write(self):
         self.assertAlmostEqual(tu.cost("claude-opus-5-5", {"cache_creation_input_tokens": 1_000}), 0.008, places=9)
@@ -414,15 +667,15 @@ class RouteTest(unittest.TestCase):
     """Which replies are mechanical, and what a Haiku operator subagent would take off the main sessions."""
 
     def test_only_our_scripts_and_gh_or_git_reads_are_mechanical(self):
-        for command in ("python dashboard/build/spec-drift.py --out spec-drift.json | tail -3",
+        for command in ("python scripts/spec-drift.py --out spec-drift.json | tail -3",
                         "cd /c/repo && git checkout -q main && git pull -q && git log --oneline -1",
                         'gh pr checks 12 --watch > c.txt; gh pr checks 12 | grep -E "fail|pending"',
-                        "PYTHONDONTWRITEBYTECODE=1 python tooling/breaks/break.py --file a.py --find x --replace y -- python t.py",
+                        "PYTHONDONTWRITEBYTECODE=1 python scripts/break.py --file a.py --find x --replace y -- python t.py",
                         "git diff --stat main...HEAD", "gh api repos/o/r/pulls/3"):
             self.assertTrue(tu.mechanical([("Bash", {"command": command})]), command)
-        for command in ("sed -n 1,40p specs/day-01.md", "grep -n def tooling/breaks/break.py", "git diff main -- a.py",
+        for command in ("sed -n 1,40p specs/day-01.md", "grep -n def scripts/break.py", "git diff main -- a.py",
                         "git log -p -3", "gh pr diff 3", "gh pr create --body-file b.md", "git commit -F m.txt",
-                        "gh api -X PATCH repos/o/r", "python tooling/tests/breaks/test_break.py", "python -c 'print(1)'"):
+                        "gh api -X PATCH repos/o/r", "python scripts/test_break.py", "python -c 'print(1)'"):
             self.assertFalse(tu.mechanical([("Bash", {"command": command})]), command)
         self.assertFalse(tu.mechanical([]))
         self.assertFalse(tu.mechanical([("Bash", {"command": "git status"}), ("Edit", {})]))
@@ -435,7 +688,7 @@ class RouteTest(unittest.TestCase):
             path = os.path.join(folder, "session.jsonl")
             with open(path, "w", encoding="utf-8") as f:
                 f.write("\n".join([turn("1", 50_000, [("Edit", {})]),
-                                   turn("2", 51_000, [("Bash", {"command": "python dashboard/build/spec-drift.py"})]),
+                                   turn("2", 51_000, [("Bash", {"command": "python scripts/spec-drift.py"})]),
                                    turn("3", 55_000)]) + "\n")
             s = tu.route([path])
         self.assertEqual(s["replies"], {"mechanical": 1, "judgment": 2})
