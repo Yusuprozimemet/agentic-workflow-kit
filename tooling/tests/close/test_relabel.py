@@ -82,9 +82,20 @@ class EntriesTest(unittest.TestCase):
         self.assertEqual(["before_code", "before_merge", "escape", ""], [relabel.stage(r) for r in self.rows])
         self.assertEqual(["this", "this", "earlier", "none"], [relabel.made(r) for r in self.rows])
 
+    def test_the_track_reviewers_catch_is_before_the_merge(self):
+        self.assertEqual("before_merge", relabel.stage(dict(self.rows[1], found="track-reviewer")))
+
+    def test_ci_and_the_drivers_reviewer_catch_before_the_merge(self):
+        self.assertEqual(["before_merge", "before_merge"],
+                         [relabel.stage(dict(self.rows[1], found=f)) for f in ("CI", "driver reviewer")])
+
     def test_seen_red_is_before_the_merge_and_the_evidence_replay_an_escape(self):
         self.assertEqual(["before_merge", "escape"], [relabel.stage(dict(found=f, made="Day 44", day=44))
                                                       for f in ("seen red", "evidence replay")])
+
+    def test_the_rehearsal_is_an_escape(self):
+        # specs/README.md lists it with close, after the track merged (#374 D7).
+        self.assertEqual("escape", relabel.stage(dict(found="rehearsal", made="Day 44", day=44)))
 
     def test_the_blind_file_holds_no_tag(self):
         out = tempfile.mkdtemp()
@@ -95,15 +106,42 @@ class EntriesTest(unittest.TestCase):
         self.assertIn("### D44-3 (Day 44)\nDay 42's grep matched comments.", text)
         self.assertEqual(4, len(json.load(open(os.path.join(out, "key.json"), encoding="utf-8"))))
 
-    def test_the_blind_file_holds_no_same_as(self):
-        # same-as: names an earlier defect, whose tags the rater could otherwise look up.
+    def test_the_blind_file_holds_no_same_as_but_says_the_day_it_repeats(self):
+        # same-as: names an earlier defect, whose tags the rater could otherwise look up. Without
+        # it, Day 12's three repeated flaky tests read as new: 9 of its 12 disagreements (#212, S22).
         _, path = write_spec("## Notes\n- **Defect** D44.1 — found: close · cause: spec · made: Day 44 · "
                              "same-as: D21.2 ·\n  the grep matched comments again.\n")
         out = tempfile.mkdtemp()
         rows = relabel.blind([path], out)
-        self.assertEqual("### D44-1 (Day 44)\nthe grep matched comments again.\n\n",
+        text = open(os.path.join(out, "blind.md"), encoding="utf-8").read()
+        self.assertIn("It repeats a defect recorded on Day 21.", text)
+        self.assertEqual("### D44-1 (Day 44)\nthe grep matched comments again.\n"
+                         "It repeats a defect recorded on Day 21.\n\n",
                          open(os.path.join(out, "blind.md"), encoding="utf-8").read())
         self.assertEqual(("close", "D21.2"), (rows[0]["found"], rows[0]["same-as"]))
+
+    def test_the_blind_file_holds_no_catchable(self):
+        # catchable: names the earliest layer that could have caught the defect: a stage, which the
+        # rater would otherwise read beside the text.
+        _, path = write_spec("## Notes\n- **Defect** D44.1 — found: close · cause: spec · made: Day 44 · "
+                             "catchable: auditor · the count was wrong.\n")
+        out = tempfile.mkdtemp()
+        rows = relabel.blind([path], out)
+        self.assertEqual("### D44-1 (Day 44)\nthe count was wrong.\n\n",
+                         open(os.path.join(out, "blind.md"), encoding="utf-8").read())
+        self.assertEqual(("close", "auditor"), (rows[0]["found"], rows[0]["catchable"]))
+
+    def test_the_blind_file_holds_no_at(self):
+        # at: names the step the defect was caught at, which the rater would read as its stage.
+        _, path = write_spec("## Notes\n- **Defect** D16.1 — found: track-reviewer · at: Track A brief · "
+                             "cause: process · made: Day 16 · catchable: auditor · the brief named the wrong "
+                             "file (#1).\n")
+        out = tempfile.mkdtemp()
+        rows = relabel.blind([path], out)
+        text = open(os.path.join(out, "blind.md"), encoding="utf-8").read()
+        self.assertEqual(1, len(rows))
+        self.assertEqual(("Track A brief", "process"), (rows[0].get("at", "<no at>"), rows[0]["cause"]))
+        self.assertEqual((False, False), ("at:" in text, "Track A brief" in text))
 
 
 class CompareTest(unittest.TestCase):
@@ -126,6 +164,18 @@ class CompareTest(unittest.TestCase):
         self.assertIn("- D44-2 cause: tagged implementation, rater spec (low): the spec asked for the comment", lines)
         self.assertIn("- D44-3 stage: tagged escape, rater before_merge (high): ", lines)
         self.assertIn("- D44-3 made: tagged earlier, rater unclear (high): ", lines)
+
+    def test_a_phase_of_days_gives_one_block_per_day_then_the_disagreements(self):
+        # The phase's last close relabels every Day of the phase at once; the dashboard counts each
+        # Day from its own block.
+        other = [dict(r, id=r["id"].replace("D44", "D45"), day=45, made="Day 45") for r in self.key[:2]]
+        labels = self.labels + [dict(l, id=r["id"], made="this") for l, r in zip(self.labels[:2], other)]
+        labels[-1].update(cause="spec", note="n")
+        self.assertEqual(["Day 44:", "stage: 3 of 3 agree (1 untagged or not a README value, not compared)",
+                          "cause: 4 of 4 agree", "made: 4 of 4 agree",
+                          "Day 45:", "stage: 2 of 2 agree", "cause: 1 of 2 agree", "made: 2 of 2 agree",
+                          "- D45-2 cause: tagged implementation, rater spec (high): n"],
+                         relabel.compare(self.key + other, labels))
 
     def test_an_entry_the_rater_left_out_stops_the_comparison(self):
         with self.assertRaises(SystemExit) as e:

@@ -1,6 +1,6 @@
 ---
 name: defect-rater
-description: Labels a day's Defect entries from their text alone, blind to the tags the day gave them, for the closing PR to compare. Use at the close of every day, on the blind file tooling/close/relabel.py writes. Reads one file; returns JSON; never edits.
+description: Labels a day's Defect entries from their text alone, blind to the tags the day gave them, for the closing PR to compare. Use at a phase's last close, on the blind file tooling/close/relabel.py writes. Reads one file; returns JSON; never edits.
 tools: Read
 model: claude-opus-5-5
 ---
@@ -13,7 +13,8 @@ reading that does not share that session's view, so do not try to guess what it 
 ## What you are given
 
 The path of one file, `blind.md`: one entry per defect, headed `### D<day>-<n> (Day <day>)`, with
-its `found:`, `cause:` and `made:` tags removed. Read that file and nothing else: not the specs,
+its `found:`, `at:`, `cause:`, `made:`, `catchable:` and `same-as:` tags removed; a repeat says only
+which day recorded the defect first. Read that file and nothing else: not the specs,
 not the code, not git. An entry that does not say something is `unclear`, not a guess.
 
 ## What to label
