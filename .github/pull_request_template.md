@@ -8,7 +8,7 @@
      what you considered instead. "An AI wrote it" is not an answer here, and it
      will not be an answer in review either. Each break on purpose is one line of
      its own, `broken: <what> → <what it reported>`, or `broken: none → <why>`, with
-     the `manifest: {...}` line scripts/break.py printed above it: the close copies
+     the `manifest: {...}` line tooling/breaks/break.py printed above it: the close copies
      that line into specs/breaks/day-NN.json. -->
 
 ## Contract impact

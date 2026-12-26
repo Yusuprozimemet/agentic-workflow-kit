@@ -12,7 +12,7 @@ on the disagreement. You do not implement anything.
 ## What you are given
 
 A phase number (or "Days N–M"), or "the whole plan". If none is given, audit the phase of the
-first day on the dashboard that is not done (`python scripts/spec-drift.py --out <tmp>/d.json`
+first day on the dashboard that is not done (`python dashboard/build/spec-drift.py --out <tmp>/d.json`
 shows it).
 
 **The whole plan** is for a decision point: a stopping point `plan.md` names, or the maintainer
@@ -29,7 +29,7 @@ asking. Audit every phase as below, then answer what no single phase can:
 
 1. `plan.md`: the phase's goal, what it must be true of the system at its end, and the phases
    either side of it.
-   Run `python scripts/behaviour-index.py` and check the phase against the criteria in force;
+   Run `python tooling/start/behaviour-index.py` and check the phase against the criteria in force;
    a day that changes behaviour in force without a `Replaces:` line is a finding.
 2. Every spec in the phase, and the Notes of the days already done that the phase builds on
    (they record what changed).

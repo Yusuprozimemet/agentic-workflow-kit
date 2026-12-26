@@ -33,7 +33,7 @@ flowchart TB
         EOP["three end-of-phase auditors"]
     end
 
-    subgraph Tools["scripts/"]
+    subgraph Tools["tooling/ and dashboard/build/"]
         BRK[break.py]
         SR["seen-red.py, track-red.py"]
         EV["evidence.py, close-evidence.py"]
@@ -90,10 +90,11 @@ flowchart LR
     ROOT --> PL["plan.md<br/>phases, stopping points"]
     ROOT --> SP["specs/<br/>README.md, _template.md,<br/>_short-template.md,<br/>day-NN-*.md, changes/, breaks/"]
     ROOT --> AG[".claude/<br/>agents/ (seven briefs),<br/>settings.json (hooks)"]
-    ROOT --> SC["scripts/<br/>the tools and their tests"]
+    ROOT --> SC["tooling/<br/>the tools and their tests,<br/>a folder for each kind"]
+    ROOT --> DB["dashboard/<br/>build/, page/, tests/"]
     ROOT --> GHD[".github/<br/>workflows/, PR template"]
-    ROOT --> DOC["docs/<br/>workflow.md, architecture.md,<br/>lab-notebook.md, dashboard/"]
-    ROOT --> CFG["spec-drift.config.json<br/>services, frozen, areas, test_count"]
+    ROOT --> DOC["docs/<br/>workflow.md, architecture.md,<br/>lab-notebook.md"]
+    ROOT --> CFG["dashboard/config.json<br/>services, frozen, areas, test_count"]
 ```
 
 ## Roles and their limits
@@ -119,7 +120,7 @@ flowchart TB
 ```
 
 The auditors are held to reading by the hooks in [`.claude/settings.json`](../.claude/settings.json),
-which run [`scripts/auditor-guard.py`](../scripts/auditor-guard.py). The guard reads the command,
+which run [`tooling/guards/auditor-guard.py`](../tooling/guards/auditor-guard.py). The guard reads the command,
 not what a program does: a `python -c` that writes a file gets through.
 
 ```mermaid
@@ -358,7 +359,7 @@ flowchart TD
 
 ## The dashboard
 
-[`scripts/spec-drift.py`](../scripts/spec-drift.py) reads git, GitHub and the specs, and builds
+[`dashboard/build/spec-drift.py`](../dashboard/build/spec-drift.py) reads git, GitHub and the specs, and builds
 the page; the page runs nothing.
 
 ```mermaid
@@ -367,13 +368,13 @@ flowchart LR
         GL["main's merge and squash commits<br/>and PR metadata"]
         GHAPI["PRs and their<br/>broken: and seen red: lines"]
         SPECS["specs: criteria,<br/>Defect and Hand-off lines"]
-        CFG[spec-drift.config.json]
+        CFG[dashboard/config.json]
         TOK[token-usage.json]
         EVJ[evidence-checks.json]
     end
     SDP[spec-drift.py]
     GL & GHAPI & SPECS & CFG & TOK & EVJ --> SDP
-    SDP --> PAGE["docs/dashboard/"]
+    SDP --> PAGE["dashboard/page/"]
     subgraph Panels
         P1["Where we are"]
         P2["Spec-code name gap,<br/>merge by merge"]

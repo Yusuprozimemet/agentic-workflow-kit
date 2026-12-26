@@ -37,13 +37,13 @@ EXEMPT = {
     ".claude/agents/spec-auditor.md": "evidence from the source project, marked as its (item 61)",
     "specs/README.md": "evidence from the source project and the pilot, marked as theirs (items 63, 78)",
     "CLAUDE.md": "evidence from the source project and the pilot, marked as theirs (items 65, 78)",
-    "scripts/break.py": "the Maven rules, inert for any other command (item 60)",
-    "scripts/test_break.py": "the Maven rules' tests (item 60)",
-    "scripts/infra-summary.py": "the infra panel's summary, off without an infra workflow (items 55, 56)",
-    "scripts/test_infra_summary.py": "the infra summary's tests (items 55, 56)",
+    "tooling/breaks/break.py": "the Maven rules, inert for any other command (item 60)",
+    "tooling/tests/breaks/test_break.py": "the Maven rules' tests (item 60)",
+    "tooling/counts/infra-summary.py": "the infra panel's summary, off without an infra workflow (items 55, 56)",
+    "tooling/tests/counts/test_infra_summary.py": "the infra summary's tests (items 55, 56)",
 }
-# And in scripts/test_spec_drift.py, PageProseTest.MARKERS alone: the words the page's prose must not hold.
-LISTED = ("scripts/test_spec_drift.py", "PageProseTest", "MARKERS")
+# And in dashboard/tests/test_spec_drift.py, PageProseTest.MARKERS alone: the words the page's prose must not hold.
+LISTED = ("dashboard/tests/test_spec_drift.py", "PageProseTest", "MARKERS")
 
 
 def git(cwd, *args):
@@ -90,12 +90,12 @@ def main():
             raise SystemExit(f"2. failed: {len(days)} day specs in specs/")
         print("2. no day specs")
 
-        spec = importlib.util.spec_from_file_location("starter_tests", os.path.join(copy, "scripts", "test_spec_drift.py"))
+        spec = importlib.util.spec_from_file_location("starter_tests", os.path.join(copy, "dashboard", "tests", "test_spec_drift.py"))
         tests = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tests)
         page = os.path.join(tmp, "index.html")
         env = {k: v for k, v in os.environ.items() if k not in ("GH_REPO", "GH_HOST")}
-        built = subprocess.run([sys.executable, os.path.join("scripts", "spec-drift.py"), "--build", page,
+        built = subprocess.run([sys.executable, os.path.join("dashboard", "build", "spec-drift.py"), "--build", page,
                                 "--cache", os.path.join(tmp, "cache.json")],
                                cwd=copy, env=env, capture_output=True, encoding="utf-8", errors="replace")
         # One print, gh's reason in brackets: gh says it in one line with no remote, in several with no token.

@@ -3,7 +3,8 @@
 A spec-first way to change a codebase with coding agents, one day spec at a time, and a dashboard
 that measures it. It holds the agent briefs (`.claude/agents/`), the spec rules
 (`specs/README.md`), the pull request template and CI (`.github/`), the dashboard
-(`scripts/spec-drift.py`, `docs/dashboard/`), and the tools and their tests (`scripts/`).
+(`dashboard/build/spec-drift.py`, `dashboard/page/`), and the tools and their tests (`tooling/`,
+`dashboard/tests/`).
 [CLAUDE.md](CLAUDE.md) gives the working order, [plan.md](plan.md) the goal,
 [docs/workflow.md](docs/workflow.md) draws it, and [docs/architecture.md](docs/architecture.md)
 draws the parts underneath: agents, scripts, CI, a day's PRs, a criterion's life, the close and
@@ -18,26 +19,26 @@ says what a day must make true; the kit's question is whether each claim of "don
   `specs/day-NN-<slug>.md`, with criteria that keep their ID (`C12.3`) and wording outside a
   spec-change PR (CI: "Criteria keep their wording").
 - **Every criterion is `new` or `hold`, and every check has been seen to fail.** A `new` check
-  fails on the code before the day (`scripts/seen-red.py`, `scripts/track-red.py`); a `hold`
-  check is broken on purpose once (`scripts/break.py`), and the PR records what it reported.
+  fails on the code before the day (`tooling/breaks/seen-red.py`, `tooling/breaks/track-red.py`); a `hold`
+  check is broken on purpose once (`tooling/breaks/break.py`), and the PR records what it reported.
 - **Evidence replayed after the close.** The closing PR ticks each criterion with its test and
   PR and commits a break manifest; after the merge, `evidence.yml` re-runs the Verify commands and
-  the recorded breaks at their commits (`scripts/evidence.py`). The next session checks the run
+  the recorded breaks at their commits (`tooling/close/evidence.py`). The next session checks the run
   before starting the next day and stops for a failed, stale or missing replay; CI cannot block
   the merge it replays.
 - **Separate agents with fresh contexts.** A plan-auditor and a spec-auditor read the specs
   against the code before any work, an implementer on a smaller model writes the code, a
-  defect-rater relabels the day's defects blind (`scripts/relabel.py`), and three end-of-phase
+  defect-rater relabels the day's defects blind (`tooling/close/relabel.py`), and three end-of-phase
   auditors judge the whole. Auditors only read: a hook blocks their writing git and `gh`
-  commands (`scripts/auditor-guard.py`), but reads commands rather than what programs do and is
+  commands (`tooling/guards/auditor-guard.py`), but reads commands rather than what programs do and is
   not a sandbox. The main session reviews, breaks, commits and writes the
   PR; the maintainer merges.
 - **Small PRs in order.** One PR per track, from fresh `main`, under 400 changed lines; names,
   the template and frozen files checked in CI (`.github/workflows/pr-checks.yml`).
 - **A measured record.** Every defect is one `Defect` line (`found:`, `cause:`, `made:`); every
-  deferral a `Hand-off` ID a later day must cite. The dashboard (`scripts/spec-drift.py`) draws
+  deferral a `Hand-off` ID a later day must cite. The dashboard (`dashboard/build/spec-drift.py`) draws
   spec and code drift, breaks, evidence, hand-offs no day picked up, and tokens per day
-  (`scripts/token-usage.py`).
+  (`tooling/token-usage.py`).
 
 It comes from a 43-day split of a monolith into services (its record is under `kit/`): 475 defect
 entries, 455 of them in the agent's own specs, drafts and tooling. It was then piloted for five
@@ -51,12 +52,12 @@ days on a small Python CLI. What that evidence does and does not show is in
    the kit's `.git`). There, delete `kit/` (`rm -r kit`) and start the history on `main`:
    `git init -b main`. The dashboard reads the branch `main` by name and stops without it.
 2. Fill every `<!-- PROJECT: … -->`: `git grep -n "PROJECT:"` lists them (`CLAUDE.md`, the
-   agents, `specs/README.md`, the PR template, `docs/workflow.md`, `scripts/spec-drift.py`, `evidence.yml`, `scripts/test_evidence_workflow.py`). Fill
-   `plan.md`'s `<name>` and `<NN>`, and `spec-drift.config.json`: every field is empty until the
+   agents, `specs/README.md`, the PR template, `docs/workflow.md`, `dashboard/build/spec-drift.py`, `evidence.yml`, `tooling/tests/close/test_evidence_workflow.py`). Fill
+   `plan.md`'s `<name>` and `<NN>`, and `dashboard/config.json`: every field is empty until the
    project has what it names (services, moved paths, an infra workflow, PR areas, frozen files,
    code under `tests/`).
    `test_count` is absent: added as `{"files": "<path regex>", "test": "<line regex>"}`, "Frozen
-   files stay unedited" also fails a PR whose count of matching lines falls (`scripts/invariants.py`).
+   files stay unedited" also fails a PR whose count of matching lines falls (`tooling/gates/invariants.py`).
 3. Add a workflow that runs the project's own tests: the kit's CI checks the workflow, not the
    code. Require it with the others below. pytest exits 5 when it collects no test, so a pytest
    workflow fails every PR until the first test lands, and the PRs before it need an admin
@@ -65,7 +66,7 @@ days on a small Python CLI. What that evidence does and does not show is in
    uses (`python -m pip install -r doc/requirements.txt`, say, for a docs build) in the
    `PROJECT:` step of `.github/workflows/evidence.yml`. By default it installs
    `requirements.txt` when there is one; a changed step changes the install tests in
-   `scripts/test_evidence_workflow.py` too, which fail on `main` otherwise.
+   `tooling/tests/close/test_evidence_workflow.py` too, which fail on `main` otherwise.
 4. Write each day's spec from [specs/_template.md](specs/_template.md), as
    `specs/day-NN-<slug>.md`. At a stop (**Stop and evaluate.** in `plan.md`'s list) the next
    step waits until `plan.md` has a `## Course correction after Phase N` section, N the stop
@@ -73,16 +74,16 @@ days on a small Python CLI. What that evidence does and does not show is in
 5. Optional: a tracker key, as a repository variable `JIRA_KEY` (Settings, Secrets and
    variables, Actions, Variables). "Compare the names" in `.github/workflows/pr-checks.yml`
    reads it; unset, no key is checked.
-6. Set the repository variable `TRACK_RED_RUNNER` to `unittest`, `pytest`, `maven`, or `npm` before the first track. "Track tests seen red" runs each named test on the base and head. Unset, it fails any track or short spec that owns a `new` criterion, and passes branches that own none; an unknown value fails. Use unittest test names, pytest node IDs, Maven class names, or npm test file paths, respectively. For any other runner, set it to the command that runs one test, with `{test}` where the name goes (`./gradlew test --tests {test}`, `go test -run {test} ./...`): split as a POSIX shell would, run without a shell, and judged by its exit code alone, since there is no summary line to read. Non-zero on the base counts as red even when the base failed to build or load the test, so read the line each `seen red:` reports. The replay copies changed files under `tests/` only; test files elsewhere must already exist on the base. Code a test checks that lives under `tests/`, such as a fixture builder, is listed in `spec-drift.config.json` as `code_under_tests` (regular expressions over the path) and is not copied in, so the base keeps its own. Runner dependencies must be available in CI. Evidence replay still resolves Python classes under `tests/`.
+6. Set the repository variable `TRACK_RED_RUNNER` to `unittest`, `pytest`, `maven`, or `npm` before the first track. "Track tests seen red" runs each named test on the base and head. Unset, it fails any track or short spec that owns a `new` criterion, and passes branches that own none; an unknown value fails. Use unittest test names, pytest node IDs, Maven class names, or npm test file paths, respectively. For any other runner, set it to the command that runs one test, with `{test}` where the name goes (`./gradlew test --tests {test}`, `go test -run {test} ./...`): split as a POSIX shell would, run without a shell, and judged by its exit code alone, since there is no summary line to read. Non-zero on the base counts as red even when the base failed to build or load the test, so read the line each `seen red:` reports. The replay copies changed files under `tests/` only; test files elsewhere must already exist on the base. Code a test checks that lives under `tests/`, such as a fixture builder, is listed in `dashboard/config.json` as `code_under_tests` (regular expressions over the path) and is not copied in, so the base keeps its own. Runner dependencies must be available in CI. Evidence replay still resolves Python classes under `tests/`.
 
 ### Style check setup
 
 Set `STYLE_CHECK_COMMAND` as a repository variable to a check-only command, and fill the matching placeholder in `CLAUDE.md`. For example:
 
 - Python: configure `[tool.ruff]` in `pyproject.toml`, then use `ruff check . && ruff format --check .`.
-  The kit's `scripts/` are in the kit's style, not yours, and fail a whole-tree lint: add
-  `extend-exclude = ["scripts"]` under `[tool.ruff]`. For flake8 the kit ships `.flake8` with
-  `extend-exclude = scripts`; flake8 reads only the first of `setup.cfg`, `tox.ini` and `.flake8`
+  The kit's `tooling/` and `dashboard/` are in the kit's style, not yours, and fail a whole-tree lint: add
+  `extend-exclude = ["tooling", "dashboard"]` under `[tool.ruff]`. For flake8 the kit ships `.flake8` with
+  `extend-exclude = scripts,tooling,dashboard`; flake8 reads only the first of `setup.cfg`, `tox.ini` and `.flake8`
   with a `[flake8]` section, so if yours is in another, move the line there.
 - JavaScript/TypeScript: `npx eslint . && npx prettier --check .`.
 - Java: `mvn spotless:check`, or your Maven lint plugin's `check` goal with its rules file committed.
@@ -93,13 +94,13 @@ Control activation in a copied kit (CI checks must also be required in branch pr
 
 - **Track tests seen red:** applies to track and short-spec PRs that own `new` criteria; it
   fails them until the repository variable `TRACK_RED_RUNNER` is configured.
-- **Frozen files:** active only once `spec-drift.config.json` has `frozen` patterns (empty by
+- **Frozen files:** active only once `dashboard/config.json` has `frozen` patterns (empty by
   default); optional `test_count` configures the additional count check.
 - **Evidence replay:** active by default after the closing merge, in `evidence.yml`, using
-  `scripts/evidence.py` with the break manifest and `--json` report. The next session checks its
+  `tooling/close/evidence.py` with the break manifest and `--json` report. The next session checks its
   post-merge result before advancing; see [closing instructions](specs/README.md#evidence-at-the-close).
   On a pull request the same check rehearses a closing branch's replay before the merge
-  (`scripts/close-evidence.py --rehearse`); it blocks the merge only once required in branch
+  (`tooling/close/close-evidence.py --rehearse`); it blocks the merge only once required in branch
   protection.
 - **Auditor guard hook:** active by default in Claude Code sessions that load
   `.claude/settings.json`; guards the configured auditors' commands and stop state. It is a
@@ -164,14 +165,14 @@ On GitHub, in this order:
   kit's workflows test only its own tools.
 - "Track tests seen red" reports on every pull request; set `TRACK_RED_RUNNER` (item 6
   above) and require it by name too.
-- Then run `python scripts/setup-check.py`: one line per item, `ok` or `FAIL`, for a pull request
+- Then run `python tooling/start/setup-check.py`: one line per item, `ok` or `FAIL`, for a pull request
   before merging and each required check above on `main` (classic protection or a ruleset), the
   project's tests among them, `TRACK_RED_RUNNER`, Pages built by GitHub Actions, and each Markdown
   file with a `<!-- PROJECT` placeholder left. It reads only, needs `gh` logged in as an admin of
   the repository, and exits 1 until every item is set up. In the kit itself, run it with
   `--kit`: the kit keeps its placeholders on purpose, and they become one `ok` line.
 
-Locally: Python with `numpy` (and `pyyaml` for `scripts/test_service_wiring.py`), `node` for the
+Locally: Python with `numpy` (and `pyyaml` for `tooling/tests/gates/test_service_wiring.py`), `node` for the
 page tests, and `gh`, logged in.
 
 ## A session's prompt

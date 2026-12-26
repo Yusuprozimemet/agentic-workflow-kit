@@ -21,7 +21,7 @@ Take the lowest rung that qualifies, and say which in the PR.
 | short spec | `change/<slug>` | one product behaviour, one PR, no contract test, frozen file or `Replaces:` | `S-<slug>.N` criteria tagged `new` or `hold`, seen red, breaks, `Defect` lines in its Notes, the behaviour index, the replay |
 | day spec | `day-NN/...` | plan work, and anything the rows above exclude | the auditors, tracks, the close, the blind relabel, the replay |
 
-The areas are those `scripts/pr-names.py` accepts (`workflow`, `tooling`, `dashboard`, `docs`,
+The areas are those `tooling/gates/pr-names.py` accepts (`workflow`, `tooling`, `dashboard`, `docs`,
 `specs`, `plan`, `ci`), plus any the project file lists. A docs-only area PR with no check
 records `broken: none`.
 
@@ -35,7 +35,7 @@ On `change/<slug>` (lowercase letters, numbers and single hyphens), write
 `specs/changes/<slug>.md` using [`_short-template.md`](_short-template.md). Its criteria use
 `S-<slug>.N` IDs, `new` or `hold` tags and `Test:` fields, as in a day spec. Spec and code
 land together: no separate spec-change or closing PR. Put the `seen red:` line and the
-`broken:` lines in the PR. Run `python scripts/track-red.py --branch change/<slug> --runner
+`broken:` lines in the PR. Run `python tooling/breaks/track-red.py --branch change/<slug> --runner
 <runner>` (the project's: `unittest`, `pytest`, `maven` or `npm`) to check each new criterion's
 test against base code and the head; CI runs it when `TRACK_RED_RUNNER` names the runner, and
 fails a `new` criterion when unset. Hold checks must also
@@ -68,7 +68,7 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
     stashed, CLAUDE.md "The implementer") and says what it reported, "FAILED (failures=2)";
     the closing PR copies it into the Evidence as "seen red first on `<sha>`'s code". In
     wordtally, Days 4 and 5 recorded their breaks but not this, and each close had to run it.
-    `scripts/seen-red.py` does that run for tests under `tests/` (CLAUDE.md "The implementer").
+    `tooling/breaks/seen-red.py` does that run for tests under `tests/` (CLAUDE.md "The implementer").
     Give every `new` criterion a `Test:` field with backticked test names immediately after
     the colon, for example Test: `ExampleTest.test_new_behavior`. Replace the template's
     example with a real test. Separate multiple names with commas or "and". `Evidence:`
@@ -85,7 +85,7 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   - The record is one line of its own: `broken: <what was broken> → <what the check reported>`,
     or `broken: none → <why>` in a PR that broke nothing. The PR that ran the break carries it
     in its description; the closing PR copies it under the criterion it ticks. `spec-drift.py`
-    reads no other wording as a break. `scripts/break.py` runs one break and
+    reads no other wording as a break. `tooling/breaks/break.py` runs one break and
     prints the line.
   - A ticked criterion carries its evidence under it, each piece with the PR it landed in; a
     copied `broken:` line ends with the PR that ran it:
@@ -146,9 +146,9 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   - `made:` the day whose work holds the defect, merged or not (`Day 21`, or `none` for work outside any
     day). When it is not this day, the defect is an escape from that day, whatever `found:` says.
   - `same-as:`, only when the defect repeats one an earlier Defect line records: that line's ID
-    (`same-as: D21.2`), after `made:` and before the text. `scripts/spec-drift.py` counts it as
+    (`same-as: D21.2`), after `made:` and before the text. `dashboard/build/spec-drift.py` counts it as
     a recurrence, in the dashboard's defect-tag table, and reports an ID it cannot place
-    (malformed, unknown, used twice, or not earlier); `scripts/relabel.py` strips it with the
+    (malformed, unknown, used twice, or not earlier); `tooling/close/relabel.py` strips it with the
     tags, so the blind rater does not read the earlier defect's.
 
   Two tags are easy to get wrong; in wordtally, Days 1 and 3 got both wrong and Day 2 the
@@ -169,7 +169,7 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
   amendment maps `process` and the `found:` values above.
 
   At the close, a reader who wrote none of it labels them again, blind
-  ([`scripts/relabel.py`](../scripts/relabel.py), the `defect-rater` agent): the tagger has also
+  ([`tooling/close/relabel.py`](../tooling/close/relabel.py), the `defect-rater` agent): the tagger has also
   written the work, and in jobmatch-microservices, on Days 21–28 a blind rater disagreed with 11 of 82 causes and 16 stages,
   mostly defects made on one day and found on another. The closing PR lists each disagreement
   and decides it: the tag kept, with the reason, or changed in the Notes. A tag is never changed
@@ -183,7 +183,7 @@ Ticked short-spec criteria join the behaviour index; a later day replaces one wi
 - **When a criterion changes behaviour in force, name what it replaces.** Put
   `Replaces: C12.3 — was: <the old behaviour, quoted or in one sentence>` inside the new
   criterion's block, in the spec-change PR like any criterion wording. A reviewer then sees the
-  old and the new behaviour, and `python scripts/behaviour-index.py` retires the old criterion
+  old and the new behaviour, and `python tooling/start/behaviour-index.py` retires the old criterion
   once the new one is ticked; a `Replaces:` line without an ID or `— was:` fails it. Never edit
   the replaced criterion's file.
 - Changing a spec is normal. Change it in a PR *before* the work, not after.
@@ -226,7 +226,7 @@ which drops a level of backslashes, and check that each entry parses. A break ru
 the regex the break gave `break.py --expect-stdout`, for a check judged by what it prints
 (`grep -c`): without it, the replay goes by the exit code and that check passes with the
 break in. On Windows, `bash` in
-the command means Git's Bash. See [`scripts/evidence.py`](../scripts/evidence.py) for the format.
+the command means Git's Bash. See [`tooling/close/evidence.py`](../tooling/close/evidence.py) for the format.
 Write `[]` when there are no mutations to replay, and retain the reasons for inapplicable checks.
 Give each break a `what` of its own: the replay finds an entry by it, and fails a name recorded
 twice. The `broken:` line's report may end in a PR number in brackets, "(#12)", and nothing
@@ -259,7 +259,7 @@ run for that merge commit with `gh run list --workflow evidence.yml --commit <sh
 `gh run view <run-id> --exit-status`. Require a completed successful run before the next step;
 a failed, missing, pending or cancelled run blocks advancement. Inspect the checks and retain
 the evidence artifact. For a local run on fresh `main`, use
-`python scripts/evidence.py specs/day-NN-slug.md --ref main --json evidence.json`.
+`python tooling/close/evidence.py specs/day-NN-slug.md --ref main --json evidence.json`.
 Retain the report and inspect each result: named tests are checked for existence under `tests/`,
 Verify commands are executed, and recorded breaks are replayed at historical commits.
 Replay finds a **merged closing commit**; the post-merge gate cannot block its own closing PR's
@@ -267,12 +267,12 @@ merge. What can is the rehearsal: on a pull request the same check, "A closed da
 replays", replays a closing branch (`day-NN/close-the-day`, `change/<slug>`) as its merge would
 be, and passes any other branch with "not a closing branch"; required in branch protection, it
 blocks a close whose evidence does not replay. Run it before opening the PR, on the committed
-branch: `python scripts/close-evidence.py --rehearse day-NN/close-the-day`. A rehearsal does not
+branch: `python tooling/close/close-evidence.py --rehearse day-NN/close-the-day`. A rehearsal does not
 replace the replay after the merge: `main` can move in between, and a squash merge is found by its
 title, which a rehearsal never sees. The workflow's manual dispatch accepts an optional
 day number to replay a previously closed day on `main`. A short spec replays the same way at its
 `change/<slug>` merge (or the squash that added it), its breaks in `specs/breaks/<slug>.json`:
-`python scripts/evidence.py specs/changes/<slug>.md --ref main`.
+`python tooling/close/evidence.py specs/changes/<slug>.md --ref main`.
 
 Keep three evidence states separate: **missing** means required evidence or its report is absent;
 **stale** means a saved report's spec, break inputs or closing commit no longer match;

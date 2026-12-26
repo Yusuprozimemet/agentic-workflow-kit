@@ -17,18 +17,18 @@ name: PR checks
 #    migrations that have run and the tests that show the code still behaves after
 #    a change. Additions and pure renames within the frozen set pass, so a move stays
 #    possible; an edit, a delete or a move out of the set fails and names the file, and
-#    so does a drop in the project file's `test_count` (scripts/invariants.py).
+#    so does a drop in the project file's `test_count` (tooling/gates/invariants.py).
 #
 # 4. Every service is wired: built in compose with a healthcheck that allows its start, and
-#    scraped by Prometheus on its management port (scripts/service-wiring.py). Each extraction
+#    scraped by Prometheus on its management port (tooling/gates/service-wiring.py). Each extraction
 #    day repeated this by hand, and two dropped the scrape job.
 #
-# 5. The branch, the title, the commits and the Jira keys agree (scripts/pr-names.py). The dashboard
+# 5. The branch, the title, the commits and the Jira keys agree (tooling/gates/pr-names.py). The dashboard
 #    reads a day's progress from branch names and Jira from the keys; in the project the kit was copied from, three PRs that
 #    disagreed showed a wrong state after they merged (a `track-b` branch for track B1, one Jira key against another,
 #    a `claude/...` branch).
 #
-# 6. A track's new tests are seen red (scripts/track-red.py): each test its spec's `new` criteria
+# 6. A track's new tests are seen red (tooling/breaks/track-red.py): each test its spec's `new` criteria
 #    name fails, its module loaded, where the branch started and passes on it. A pilot of the kit merged two tracks without the record.
 #    Set TRACK_RED_RUNNER to `unittest`, `pytest`, `maven`, or `npm`, or to a command holding
 #    `{test}` (`./gradlew test --tests {test}`), judged by its exit code.
@@ -150,11 +150,11 @@ jobs:
           fetch-depth: 0
 
       - name: Compare with the base
-        # The frozen patterns are the project file's (spec-drift.config.json, `frozen`); none, it says so.
+        # The frozen patterns are the project file's (dashboard/config.json, `frozen`); none, it says so.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/invariants.py "$BASE_SHA" "$HEAD_SHA"
+        run: python3 tooling/gates/invariants.py "$BASE_SHA" "$HEAD_SHA"
 
   service-wiring:
     name: Every service is wired into compose and Prometheus
@@ -165,8 +165,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml
-      - run: python scripts/test_service_wiring.py
-      - run: python scripts/service-wiring.py
+      - run: python tooling/tests/gates/test_service_wiring.py
+      - run: python tooling/gates/service-wiring.py
         if: hashFiles('services/**') != ''  # it lists services/; with none it would fail on every PR
 
   behaviour-index:
@@ -178,8 +178,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy
-      - run: python scripts/test_behaviour_index.py
-      - run: python scripts/behaviour-index.py
+      - run: python tooling/tests/start/test_behaviour_index.py
+      - run: python tooling/start/behaviour-index.py
 
   names:
     name: Branch, title, commits and Jira keys agree
@@ -191,7 +191,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/test_pr_names.py
+      - run: python tooling/tests/gates/test_pr_names.py
       - name: Compare the names
         env:
           PR_BRANCH: ${{ github.head_ref }}
@@ -200,7 +200,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           JIRA_KEY: ${{ vars.JIRA_KEY }}
-        run: python scripts/pr-names.py "$BASE_SHA" "$HEAD_SHA"
+        run: python tooling/gates/pr-names.py "$BASE_SHA" "$HEAD_SHA"
 
   seen-red:
     name: Track tests seen red
@@ -221,7 +221,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TRACK_RED_RUNNER: ${{ vars.TRACK_RED_RUNNER }}
         run: >-
-          python scripts/track-red.py --branch "$PR_BRANCH" --runner "$TRACK_RED_RUNNER"
+          python tooling/breaks/track-red.py --branch "$PR_BRANCH" --runner "$TRACK_RED_RUNNER"
           --base "$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
 
   style:
@@ -256,5 +256,5 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python scripts/criteria-wording.py --branch "$PR_BRANCH"
+          python tooling/gates/criteria-wording.py --branch "$PR_BRANCH"
           --base "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" --head "$HEAD_SHA"

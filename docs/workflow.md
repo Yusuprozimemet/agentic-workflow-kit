@@ -16,7 +16,7 @@ flowchart LR
     SA["spec-auditor<br/>one day:<br/>spec ↔ code"]
     I["implementer (Haiku)<br/>code and tests<br/>from a brief"]
     CI["CI on GitHub<br/>tests, checks,<br/>400-line gate"]
-    D["Dashboard<br/>scripts/spec-drift.py"]
+    D["Dashboard<br/>dashboard/build/spec-drift.py"]
 
     M -- "'start Day N' / 'merged'" --> S
     S -- "calls" --> PA
@@ -98,7 +98,7 @@ flowchart TD
 1. Clone the repository and open Claude Code in it. `CLAUDE.md` and the two agents load on
    their own; there is nothing to install for them.
 2. Read `plan.md`, then `specs/README.md`.
-3. Run `python scripts/spec-drift.py --out spec-drift.json`, or open the dashboard (<!-- PROJECT: GitHub Pages URL -->), for the
+3. Run `python dashboard/build/spec-drift.py --out spec-drift.json`, or open the dashboard (<!-- PROJECT: GitHub Pages URL -->), for the
    current day and the next step.
 4. Say "start Day N". The session follows the order above and stops at every PR.
 
